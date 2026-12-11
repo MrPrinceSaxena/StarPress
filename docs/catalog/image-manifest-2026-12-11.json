@@ -1,0 +1,42 @@
+[
+  {
+    "slug": "document-printing-unbound",
+    "file": "public/images/catalog-originals/loose-sheets-20261211.png",
+    "altText": "Original illustrative mockup of loose sheets document printing",
+    "width": 1254,
+    "height": 1254,
+    "provenance": "Original built-in image_gen output; no competitor image used; not a photograph of a production sample"
+  },
+  {
+    "slug": "spiral-bound-document-printing",
+    "file": "public/images/catalog-originals/spiral-bound-20261211.png",
+    "altText": "Original illustrative mockup of spiral bound document printing",
+    "width": 1254,
+    "height": 1254,
+    "provenance": "Original built-in image_gen output; no competitor image used; not a photograph of a production sample"
+  },
+  {
+    "slug": "wiro-bound-document-printing",
+    "file": "public/images/catalog-originals/wire-bound-20261211.png",
+    "altText": "Original illustrative mockup of wire bound document printing",
+    "width": 1254,
+    "height": 1254,
+    "provenance": "Original built-in image_gen output; no competitor image used; not a photograph of a production sample"
+  },
+  {
+    "slug": "centre-stapled-document-printing",
+    "file": "public/images/catalog-originals/centre-stapled-20261211.png",
+    "altText": "Original illustrative mockup of centre stapled document printing",
+    "width": 1254,
+    "height": 1254,
+    "provenance": "Original built-in image_gen output; no competitor image used; not a photograph of a production sample"
+  },
+  {
+    "slug": "corner-stapled-document-printing",
+    "file": "public/images/catalog-originals/corner-stapled-20261211.png",
+    "altText": "Original illustrative mockup of corner stapled document printing",
+    "width": 1254,
+    "height": 1254,
+    "provenance": "Original built-in image_gen output; no competitor image used; not a photograph of a production sample"
+  }
+]

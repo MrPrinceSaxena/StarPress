@@ -1,0 +1,40 @@
+{
+  "status": "draft-only",
+  "source": "https://www.vistaprint.in/",
+  "priceCaveat": "Displayed starting price for one unit, observed 11 December 2026. Exact options, tax and delivery not matched. User authorized provisional copied prices.",
+  "products": [
+    {
+      "slug": "personalised-desk-calendar",
+      "name": "Personalised Desk Calendar",
+      "basePrice": 300,
+      "shortDescription": "Keep a favourite design or business identity in view throughout the year.",
+      "description": "Plan a desk calendar around your photographs, brand artwork or campaign theme. Calendar year, layout, finished size, paper and binding options must be confirmed before production."
+    },
+    {
+      "slug": "personalised-wall-calendar",
+      "name": "Personalised Wall Calendar",
+      "basePrice": 400,
+      "shortDescription": "Turn a wall calendar into a practical display for your photographs or business.",
+      "description": "Create a calendar concept for a workspace, home or customer gift. Year, date accuracy, page arrangement, size, paper and hanging method require confirmation before production."
+    },
+    {
+      "slug": "custom-self-inking-stamp",
+      "name": "Custom Self-Inking Stamp",
+      "basePrice": 320,
+      "shortDescription": "A personalised stamp concept for repeat office marking and identification.",
+      "description": "Prepare an office stamp layout using your approved business details or text. Impression size, ink colour, text capacity and replacement-pad compatibility must be confirmed. No legal certification or official authority is implied."
+    },
+    {
+      "slug": "personalised-mouse-pad",
+      "name": "Personalised Mouse Pad",
+      "basePrice": 320,
+      "shortDescription": "Add an original photograph or brand design to an everyday desk accessory.",
+      "description": "Plan a mouse pad using your own artwork for a workspace, team kit or gift. Shape, dimensions, surface, backing and print area must be confirmed before production."
+    }
+  ],
+  "imagePlan": {
+    "status": "original mockups uploaded and attached; verified public bytes and primary image references",
+    "manifest": "image-manifest-batch2-2026-12-11.json"
+  },
+  "researchNote": "Neon Mantra researched; existing neon-board/custom-neon products overlap, so no derivative neon duplicate added. Competitor images not reused."
+}
