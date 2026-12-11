@@ -1,6 +1,6 @@
 "use client";
 
-import { priceConfiguration, productConfigurationSchema, configurationSelectionSchema } from "@/lib/product-configuration";
+import { validateConfigurationSelection, priceConfiguration, productConfigurationSchema, configurationSelectionSchema } from "@/lib/product-configuration";
 import React, { createContext, useContext, useEffect, useState } from "react";
 
 export interface CartItemCustomizations {
@@ -85,6 +85,19 @@ function validStoredItems(value: unknown): CartItem[] {
     Number.isSafeInteger(item.quantity) && item.quantity > 0);
 }
 
+function validateCartAddition(item: CartItem): CartItem | null {
+  if (!Number.isSafeInteger(item.quantity) || item.quantity <= 0 ||
+      (item.stockQuantity !== undefined && item.quantity > item.stockQuantity)) return null;
+  if (!item.specs?.configurationSelection) return Number.isFinite(item.price) && item.price >= 0 ? item : null;
+  try {
+    const config = productConfigurationSchema.parse(item.specs.configuration);
+    const selection = configurationSelectionSchema.parse(item.specs.configurationSelection);
+    validateConfigurationSelection(config, selection);
+    const priced = priceConfiguration(config, item.quantity, selection.selections, selection.addOnIds);
+    return { ...item, price: priced.totalPaise / 100 / item.quantity };
+  } catch { return null; }
+}
+
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -126,6 +139,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, [items, isLoaded]);
 
   const addItem = (product: AddItemInput, explicitQuantity?: number) => {
+    if (product.stockQuantity !== undefined && product.stockQuantity <= 0) return;
     const qty = explicitQuantity !== undefined ? explicitQuantity : product.quantity || 1;
     if (!Number.isSafeInteger(qty) || qty <= 0) return;
 
@@ -143,6 +157,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           stockQuantity: product.stockQuantity !== undefined ? product.stockQuantity : updated[existingIndex].stockQuantity,
           inStock: product.inStock !== undefined ? product.inStock : updated[existingIndex].inStock,
         };
+        const validated = validateCartAddition(updated[existingIndex]);
+        if (!validated) return prev;
+        updated[existingIndex] = validated;
         return updated;
       }
 
@@ -171,7 +188,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         inStock: product.inStock,
       };
 
-      return [...prev, newItem];
+      const validated = validateCartAddition(newItem);
+      return validated ? [...prev, validated] : prev;
     });
   };
 
@@ -188,6 +206,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setItems((prev) =>
       prev.map((item) => {
         if (item.id !== id) return item;
+        if (item.stockQuantity !== undefined && item.stockQuantity <= 0) return item;
         const finalQty =
           item.stockQuantity !== undefined && item.stockQuantity > 0 && quantity > item.stockQuantity
             ? item.stockQuantity
@@ -196,6 +215,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           try {
             const config = productConfigurationSchema.parse(item.specs.configuration);
             const selection = configurationSelectionSchema.parse(item.specs.configurationSelection);
+            validateConfigurationSelection(config, selection);
             const price = priceConfiguration(config, finalQty, selection.selections, selection.addOnIds);
             return { ...item, quantity: finalQty, price: price.totalPaise / 100 / finalQty };
           } catch { return item; }

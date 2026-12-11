@@ -1,0 +1,38 @@
+const assert = require('node:assert/strict');
+const Module = require('node:module');
+const path = require('node:path');
+require('ts-node').register({transpileOnly:true,compilerOptions:{module:'commonjs',moduleResolution:'node'}});
+const resolve = Module._resolveFilename;
+Module._resolveFilename = function(request,...args) { return resolve.call(this,request.startsWith('@/') ? path.join(process.cwd(),'src',request.slice(2)) : request,...args); };
+function stub(file,exports) { const id=require.resolve(file); require.cache[id]={id,filename:id,loaded:true,exports}; }
+let removed=0, fail=false, shared=0;
+const row={id:'cat',name:'Category',slug:'category',imageUrl:'https://owned.test/old.png',_count:{products:0}};
+stub('../src/lib/admin/auth-check.ts',{verifyAdminAccess:async()=>({authorized:true,user:{email:'admin@example.test'}})});
+stub('../src/server/products.ts',{invalidateCatalogCache:()=>{}});
+const database={category:{findUnique:async()=>row,update:async()=>{if(fail) throw new Error('expected write failure');return {...row,imageUrl:'https://owned.test/new.png'};},count:async()=>shared,delete:async()=>{if(fail) throw new Error('expected delete failure');}},productImage:{count:async()=>0},storeSetting:{findMany:async()=>[]},adminAuditLog:{create:async()=>{}}};
+database.$queryRaw=async()=>[];
+let assigned='cat';
+database.product={updateMany:async()=>{assigned='fallback';}};
+database.category.upsert=async()=>({id:'fallback'});
+database.$transaction=async callback=>{const before=assigned;try{return await callback(database);}catch(error){assigned=before;throw error;}};
+stub('../src/lib/db.ts',{db:database});
+stub('../src/lib/supabase/storage.ts',{BUCKETS:{CATEGORY_IMAGES:'category-images'},deleteStorageImage:async()=>{removed++;return true;}});
+const {PATCH,DELETE}=require('../src/app/api/admin/categories/[id]/route.ts');
+const request={json:async()=>({imageUrl:'https://owned.test/new.png'}),headers:new Headers()};
+const context={params:{id:'cat'}};
+(async()=>{
+ fail=true;row._count.products=2;
+ assert.equal((await PATCH(request,context)).status,500);assert.equal(removed,0);
+ assert.equal((await DELETE(request,context)).status,500);assert.equal(removed,0);
+ assert.equal(assigned,'cat');
+ fail=false;row.slug='uncategorized';assert.equal((await DELETE(request,context)).status,409);assert.equal(assigned,'cat');row.slug='category';
+ shared=1;
+ assert.equal((await PATCH(request,context)).status,200);assert.equal(removed,0);
+ shared=0;
+ assert.equal((await PATCH(request,context)).status,200);assert.equal(removed,1);
+ database.adminAuditLog.create=async()=>{throw new Error('expected audit failure');};
+ assert.equal((await DELETE(request,context)).status,500);assert.equal(assigned,'cat');assert.equal(removed,1);
+ database.adminAuditLog.create=async()=>{};
+ assert.equal((await DELETE(request,context)).status,200);assert.equal(assigned,'fallback');assert.equal(removed,2);
+ console.log('PASS: category write/delete failure retains image; shared references retained; successful update cleans unreferenced image');
+})().catch(error=>{console.error(error);process.exitCode=1;});

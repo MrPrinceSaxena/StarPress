@@ -6,7 +6,7 @@
 // Supports: drag-drop, file picker, multiple files, progress bars, reorder, delete
 // =============================================================================
 
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import {
   Upload, X, Trash2, GripVertical, Star, Loader2,
   ImageIcon, CheckCircle2, AlertCircle,
@@ -61,15 +61,40 @@ export default function ImageUploader({
   const [dragSourceIndex, setDragSourceIndex] = useState<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const imagesRef = useRef(images);
+  imagesRef.current = images;
+  const pendingRef = useRef(0);
+  const lifecycle = useRef({ active: true, controllers: new Set<AbortController>(), previews: new Set<string>(), timers: new Set<ReturnType<typeof setTimeout>>() });
+  useEffect(() => {
+    const scope = { active: true, controllers: new Set<AbortController>(), previews: new Set<string>(), timers: new Set<ReturnType<typeof setTimeout>>() };
+    lifecycle.current = scope;
+    pendingRef.current = 0;
+    setUploading([]);
+    return () => {
+      scope.active = false;
+      scope.controllers.forEach(controller => controller.abort());
+      scope.previews.forEach(url => URL.revokeObjectURL(url));
+      scope.timers.forEach(timer => clearTimeout(timer));
+    };
+  }, [bucket, folder, entityId]);
+  const commitImages = useCallback((next: UploadedImage[]) => {
+    imagesRef.current = next;
+    onChange(next);
+  }, [onChange]);
+
   const totalImages = images.length + uploading.filter((u) => u.status === 'uploading').length;
 
   // ---- Upload Logic ----
   const uploadFiles = useCallback(
     async (filesToUpload: File[]) => {
-      const remaining = maxImages - images.length;
+      const scope = lifecycle.current;
+      if (!scope.active) return;
+      const remaining = Math.max(0, maxImages - imagesRef.current.length - pendingRef.current);
       const batch = filesToUpload.slice(0, remaining);
 
       if (batch.length === 0) return;
+
+      pendingRef.current += batch.length;
 
       // Create upload entries with local previews
       const newUploading: UploadingFile[] = batch.map((file) => ({
@@ -80,14 +105,16 @@ export default function ImageUploader({
         status: 'uploading' as const,
       }));
 
+      newUploading.forEach(entry => scope.previews.add(entry.preview));
       setUploading((prev) => [...prev, ...newUploading]);
 
       // Upload each file
-      let currentImages = [...images];
       const maxSizeBytes = maxSizeMB * 1024 * 1024;
 
       for (const entry of newUploading) {
+        if (!scope.active) break;
         if (entry.file.size > maxSizeBytes) {
+          pendingRef.current--;
           setUploading((prev) =>
             prev.map((u) =>
               u.id === entry.id
@@ -102,6 +129,9 @@ export default function ImageUploader({
           continue;
         }
 
+        const controller = new AbortController();
+        scope.controllers.add(controller);
+        let progressInterval: ReturnType<typeof setInterval> | undefined;
         try {
           const formData = new FormData();
           formData.append('files', entry.file);
@@ -110,7 +140,8 @@ export default function ImageUploader({
           formData.append('entityId', entityId);
 
           // Simulate progress (since fetch doesn't natively support upload progress)
-          const progressInterval = setInterval(() => {
+          progressInterval = setInterval(() => {
+            if (!scope.active) return;
             setUploading((prev) =>
               prev.map((u) =>
                 u.id === entry.id && u.progress < 85
@@ -119,10 +150,12 @@ export default function ImageUploader({
               )
             );
           }, 200);
+          scope.timers.add(progressInterval);
 
           const res = await fetch('/api/admin/upload', {
             method: 'POST',
             body: formData,
+            signal: controller.signal,
           });
 
           clearInterval(progressInterval);
@@ -133,6 +166,7 @@ export default function ImageUploader({
           }
 
           const data = await res.json();
+          if (!scope.active) break;
           const result = data.results?.[0];
 
           if (!result?.success) {
@@ -146,6 +180,7 @@ export default function ImageUploader({
             )
           );
 
+          const currentImages = imagesRef.current;
           // Add to images array
           const newImage: UploadedImage = {
             id: `img_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
@@ -156,15 +191,19 @@ export default function ImageUploader({
             storagePath: result.path,
           };
 
-          currentImages = [...currentImages, newImage];
-          onChange(currentImages);
+          commitImages([...currentImages, newImage]);
 
           // Remove from uploading state after brief delay (so user sees success state)
-          setTimeout(() => {
+          const timer = setTimeout(() => {
+            scope.timers.delete(timer);
+            if (!scope.active) return;
             setUploading((prev) => prev.filter((u) => u.id !== entry.id));
             URL.revokeObjectURL(entry.preview);
+            scope.previews.delete(entry.preview);
           }, 800);
+          scope.timers.add(timer);
         } catch (err: any) {
+          if (!scope.active) break;
           setUploading((prev) =>
             prev.map((u) =>
               u.id === entry.id
@@ -172,10 +211,17 @@ export default function ImageUploader({
                 : u
             )
           );
+        } finally {
+          if (scope.active) pendingRef.current--;
+          scope.controllers.delete(controller);
+          if (progressInterval !== undefined) {
+            clearInterval(progressInterval);
+            scope.timers.delete(progressInterval);
+          }
         }
       }
     },
-    [images, onChange, bucket, folder, entityId, maxImages, maxSizeMB]
+    [commitImages, bucket, folder, entityId, maxImages, maxSizeMB]
   );
 
   // ---- File Selection ----
@@ -218,7 +264,7 @@ export default function ImageUploader({
 
   // ---- Image Actions ----
   const removeImage = useCallback(
-    async (index: number) => {
+    (index: number) => {
       const img = images[index];
       const newImages = images.filter((_, i) => i !== index);
 
@@ -229,23 +275,14 @@ export default function ImageUploader({
 
       // Reindex positions
       const reindexed = newImages.map((im, i) => ({ ...im, position: i }));
-      onChange(reindexed);
+      commitImages(reindexed);
 
-      // Delete from storage and DB in background (non-blocking)
-      if (img.url || img.storagePath) {
-        fetch('/api/admin/upload', {
-          method: 'DELETE',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            bucket,
-            path: img.storagePath || undefined,
-            url: img.url || undefined,
-          }),
-        }).catch(() => {});
-      }
+      // Removal is a draft edit. The parent form persists its image list on Save.
+      // Deleting storage here would break saved references if the edit is cancelled.
+
     },
 
-    [images, onChange, bucket]
+    [images, commitImages]
   );
 
   const setPrimary = useCallback(
@@ -254,9 +291,9 @@ export default function ImageUploader({
         ...img,
         isPrimary: i === index,
       }));
-      onChange(updated);
+      commitImages(updated);
     },
-    [images, onChange]
+    [images, commitImages]
   );
 
   const removeUploadingEntry = useCallback((id: string) => {
@@ -290,12 +327,12 @@ export default function ImageUploader({
       reordered.splice(targetIndex, 0, moved);
 
       const reindexed = reordered.map((img, i) => ({ ...img, position: i }));
-      onChange(reindexed);
+      commitImages(reindexed);
 
       setDragSourceIndex(null);
       setDragOverIndex(null);
     },
-    [images, dragSourceIndex, onChange]
+    [images, dragSourceIndex, commitImages]
   );
 
   return (
@@ -388,6 +425,7 @@ export default function ImageUploader({
               {entry.status === 'error' && (
                 <div className="flex items-center gap-1 shrink-0">
                   <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       removeUploadingEntry(entry.id);
@@ -398,6 +436,7 @@ export default function ImageUploader({
                     Retry
                   </button>
                   <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       removeUploadingEntry(entry.id);
@@ -465,6 +504,7 @@ export default function ImageUploader({
               <div className="absolute top-2 right-2 flex items-center gap-1 z-10 opacity-0 group-hover:opacity-100 transition-opacity">
                 {!img.isPrimary && (
                   <button
+                    type="button"
                     onClick={() => setPrimary(idx)}
                     title="Set as primary image"
                     className="p-1 rounded-md bg-black/60 backdrop-blur-sm text-white/80 hover:text-[#F5A623] transition-colors"
@@ -473,6 +513,7 @@ export default function ImageUploader({
                   </button>
                 )}
                 <button
+                    type="button"
                   onClick={() => removeImage(idx)}
                   title="Remove image"
                   className="p-1 rounded-md bg-black/60 backdrop-blur-sm text-white/80 hover:text-rose-400 transition-colors"

@@ -32,9 +32,17 @@ const commands = {
   checkout: ['scripts/test-audit.cjs', 'test-checkout-auth-security'],
   ordering: ['scripts/test-audit.cjs', 'test-ordering-system'],
   readiness: ['scripts/test-audit.cjs', 'test-razorpay-production-readiness'],
+  images: ['scripts/test-product-image-upload.cjs'],
+  configuration: ['scripts/test-product-configuration.cjs'],
+  deletion: ['scripts/test-storage-delete.cjs'],
+  identity: ['scripts/test-storage-identity.cjs'],
+  categories: ['scripts/test-category-images.cjs'],
+  uploader: ['scripts/test-image-uploader.cjs'],
+  cartQuantity: ['scripts/test-cart-quantity.cjs'],
+  cartState: ['scripts/test-cart-state.cjs'],
 };
 if (process.argv[2] === 'all') {
-  for (const name of ['security', 'audit', 'quote', 'inventory', 'refund', 'checkout', 'ordering', 'readiness']) {
+  for (const name of ['security', 'audit', 'quote', 'inventory', 'refund', 'checkout', 'ordering', 'readiness', 'images', 'configuration', 'deletion', 'identity', 'categories', 'uploader', 'cartQuantity', 'cartState']) {
     const result = spawnSync(process.execPath, commands[name], { env, stdio: 'inherit' });
     if (result.status !== 0) process.exit(result.status ?? 1);
   }

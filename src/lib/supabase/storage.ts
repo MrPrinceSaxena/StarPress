@@ -217,21 +217,13 @@ export function generateServerFilename(extension: string): string {
  */
 export function extractPathFromUrl(url: string, bucket: BucketName = BUCKETS.PRODUCT_IMAGES): string | null {
   try {
-    const publicMarker = '/storage/v1/object/public/';
-    const publicIdx = url.indexOf(publicMarker);
-    if (publicIdx !== -1) {
-      let pathAfterMarker = url.substring(publicIdx + publicMarker.length);
-      if (pathAfterMarker.startsWith(`${bucket}/`)) {
-        pathAfterMarker = pathAfterMarker.substring(bucket.length + 1);
-      }
-      return pathAfterMarker;
-    }
-    const bucketMarker = `/${bucket}/`;
-    const bucketIdx = url.indexOf(bucketMarker);
-    if (bucketIdx !== -1) {
-      return url.substring(bucketIdx + bucketMarker.length);
-    }
-    return null;
+    const parsed = new URL(url);
+    const origin = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL || '');
+    if (parsed.origin !== origin.origin || parsed.username || parsed.password || parsed.search || parsed.hash) return null;
+    const prefix = `/storage/v1/object/public/${bucket}/`;
+    if (!parsed.pathname.startsWith(prefix)) return null;
+    const key = decodeURIComponent(parsed.pathname.slice(prefix.length));
+    return /^[a-zA-Z0-9_./-]+$/.test(key) && !key.split('/').some(part => !part || part === '.' || part === '..') ? key : null;
   } catch {
     return null;
   }
@@ -247,19 +239,9 @@ export async function deleteStorageImage(
 ): Promise<boolean> {
   if (!urlOrPath) return false;
   try {
-    let relativeKey = extractPathFromUrl(urlOrPath, bucket) || urlOrPath.trim();
-    relativeKey = relativeKey.replace(/^\/+/, '');
-    
-    // Attempt deletion with both clean relative key and bucket-prefixed key
-    const candidates = new Set<string>();
-    candidates.add(relativeKey);
-    if (relativeKey.startsWith(`${bucket}/`)) {
-      candidates.add(relativeKey.substring(bucket.length + 1));
-    } else {
-      candidates.add(`${bucket}/${relativeKey}`);
-    }
-
-    return await deleteFiles(bucket, Array.from(candidates));
+    const key = urlOrPath.includes('://') ? extractPathFromUrl(urlOrPath, bucket) : urlOrPath;
+    if (!key || !/^[a-zA-Z0-9_./-]+$/.test(key) || key.split('/').some(part => !part || part === '.' || part === '..')) return false;
+    return await deleteFiles(bucket, [key]);
   } catch (err) {
     console.warn(`[Storage] Failed to delete image (${urlOrPath}):`, err);
     return false;

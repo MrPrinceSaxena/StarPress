@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict');
+require('ts-node').register({transpileOnly:true,compilerOptions:{module:'commonjs',moduleResolution:'node'}});
+const {cartQuantityControls}=require('../src/lib/cart-quantity.ts');
+const configuration={version:1,revision:1,quantity:{unit:'piece',piecesPerUnit:1,minimum:100,maximum:1000,step:100},unitPricePaise:100,options:[],addOns:[],fields:[],artwork:{mode:'none',instructions:''}};
+const item=quantity=>({quantity,specs:{configurationSelection:{revision:1},configuration}});
+assert.deepEqual(cartQuantityControls(item(100)),{decrease:null,increase:200});
+assert.deepEqual(cartQuantityControls(item(200)),{decrease:100,increase:300});
+assert.deepEqual(cartQuantityControls(item(1000)),{decrease:900,increase:null});
+assert.deepEqual(cartQuantityControls({...item(200),stockQuantity:250}),{decrease:100,increase:null});
+assert.deepEqual(cartQuantityControls(item(150)),{decrease:100,increase:200});
+assert.deepEqual(cartQuantityControls({quantity:1}),{decrease:null,increase:2});
+assert.deepEqual(cartQuantityControls({...item(100),stockQuantity:0}),{decrease:null,increase:null});
+assert.deepEqual(cartQuantityControls({quantity:1,specs:{configurationSelection:{},configuration:{}}}),{decrease:null,increase:null});
+console.log('PASS: quantity minimum, steps, maximum, stock alignment, stale quantities and invalid configurations');
