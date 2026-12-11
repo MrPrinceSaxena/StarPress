@@ -24,7 +24,7 @@ npm run test:local
 npm run build:local
 ```
 
-`test:local` runs eight suites with explicit test doubles and service credentials isolated. `build:local` intentionally points services at unavailable local endpoints; it verifies compilation and failure handling, not live integrations. Do not deploy that localhost-configured build. Existing integration/reset/seed scripts can mutate external systems: review their targets before running them.
+`test:local` runs sixteen suites with explicit test doubles and service credentials isolated, including product image uploads and ordering configuration. `build:local` intentionally points services at unavailable local endpoints; it verifies compilation and failure handling, not live integrations. Do not deploy that localhost-configured build. Existing integration/reset/seed scripts can mutate external systems: review their targets before running them.
 
 ### Weekly Security Audit Routine (Run Every Friday)
 

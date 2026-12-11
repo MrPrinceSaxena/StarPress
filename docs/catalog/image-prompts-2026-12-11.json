@@ -1,0 +1,27 @@
+[
+  {
+    "name": "loose-sheets",
+    "prompt": "Use case: product-mockup. Create one square original ecommerce illustration of a neat lightly fanned stack of loose unbound white document sheets, no binding. White/light warm-gray seamless studio background, soft natural shadow, three-quarter overhead view, product fills 75 percent of frame, premium minimal printing-store visual. Subtle charcoal document layout marks and small mustard-yellow accent blocks, no legible body copy, no company logos, no watermark, no extra accessories. Add small clear caption at bottom: \"Illustrative mockup\". Physically plausible paper and fastening. Not a competitor photograph.",
+    "tool": "built-in image_gen"
+  },
+  {
+    "name": "spiral-bound",
+    "prompt": "Use case: product-mockup. Create one square original ecommerce illustration of a report with one continuous black plastic spiral coil binding along its left edge, unmistakable spiral binding. White/light warm-gray seamless studio background, soft natural shadow, three-quarter overhead view, product fills 75 percent of frame, premium minimal printing-store visual. Subtle charcoal document layout marks and small mustard-yellow accent blocks, no legible body copy, no company logos, no watermark, no extra accessories. Add small clear caption at bottom: \"Illustrative mockup\". Physically plausible paper and fastening. Not a competitor photograph.",
+    "tool": "built-in image_gen"
+  },
+  {
+    "name": "wire-bound",
+    "prompt": "Use case: product-mockup. Create one square original ecommerce illustration of a report with silver double-loop wire-o binding along its left edge, clearly visible paired wire loops. White/light warm-gray seamless studio background, soft natural shadow, three-quarter overhead view, product fills 75 percent of frame, premium minimal printing-store visual. Subtle charcoal document layout marks and small mustard-yellow accent blocks, no legible body copy, no company logos, no watermark, no extra accessories. Add small clear caption at bottom: \"Illustrative mockup\". Physically plausible paper and fastening. Not a competitor photograph.",
+    "tool": "built-in image_gen"
+  },
+  {
+    "name": "centre-stapled",
+    "prompt": "Use case: product-mockup. Create one square original ecommerce illustration of a thin booklet opened slightly to show two metal staples along the center fold, saddle stitched not side bound. White/light warm-gray seamless studio background, soft natural shadow, three-quarter overhead view, product fills 75 percent of frame, premium minimal printing-store visual. Subtle charcoal document layout marks and small mustard-yellow accent blocks, no legible body copy, no company logos, no watermark, no extra accessories. Add small clear caption at bottom: \"Illustrative mockup\". Physically plausible paper and fastening. Not a competitor photograph.",
+    "tool": "built-in image_gen"
+  },
+  {
+    "name": "corner-stapled",
+    "prompt": "Use case: product-mockup. Create one square original ecommerce illustration of a short stack of white printed sheets held by one metal staple at the upper left corner, close enough to see the staple. White/light warm-gray seamless studio background, soft natural shadow, three-quarter overhead view, product fills 75 percent of frame, premium minimal printing-store visual. Subtle charcoal document layout marks and small mustard-yellow accent blocks, no legible body copy, no company logos, no watermark, no extra accessories. Add small clear caption at bottom: \"Illustrative mockup\". Physically plausible paper and fastening. Not a competitor photograph.",
+    "tool": "built-in image_gen"
+  }
+]

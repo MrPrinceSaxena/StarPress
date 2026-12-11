@@ -267,25 +267,33 @@ export async function DELETE(request: NextRequest) {
       );
     }
 
-    const relativeKey = decodedPath.slice(matchedPrefix.length);
-
-    const success = await deleteFiles(bucket as BucketName, [decodedPath, relativeKey]);
-
-    // Clean up database references in real time
-    if (url) {
-      await db.productImage.deleteMany({
-        where: { url },
-      }).catch(() => {});
-      await db.category.updateMany({
-        where: { imageUrl: url },
-        data: { imageUrl: null },
-      }).catch(() => {});
+    if (!decodedPath.startsWith(`${bucket}/`)) {
+      return NextResponse.json({ error: 'Path does not match the selected bucket.' }, { status: 400 });
     }
-    if (decodedPath) {
-      await db.productImage.deleteMany({
-        where: { url: { contains: decodedPath } },
-      }).catch(() => {});
+
+    if (url !== undefined && (typeof url !== 'string' || extractPathFromUrl(url, bucket as BucketName) !== decodedPath)) {
+      return NextResponse.json({ error: 'Image URL and object path must identify the same file.' }, { status: 400 });
     }
+    const origin = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL || '').origin;
+    const canonicalUrl = `${origin}/storage/v1/object/public/${bucket}/${decodedPath.split('/').map(encodeURIComponent).join('/')}`;
+    const urls = Array.from(new Set([canonicalUrl, ...(typeof url === 'string' ? [url] : [])]));
+
+    const success = await deleteFiles(bucket as BucketName, [decodedPath]);
+
+    if (!success) {
+      return NextResponse.json(
+        { error: 'Storage deletion failed. Image references were preserved; try again later.' },
+        { status: 503 }
+      );
+    }
+
+    // Match exact URLs only; substring cleanup could detach unrelated objects.
+    // Storage and PostgreSQL cannot share a transaction. Surface cleanup failures
+    // so the same idempotent deletion request can be retried.
+    await db.$transaction(async tx => {
+      await tx.productImage.deleteMany({ where: { url: { in: urls } } });
+      await tx.category.updateMany({ where: { imageUrl: { in: urls } }, data: { imageUrl: null } });
+    });
 
     return NextResponse.json({ success, path: decodedPath });
   } catch (err: any) {

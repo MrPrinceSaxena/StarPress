@@ -1,0 +1,34 @@
+[
+  {
+    "slug": "personalised-desk-calendar",
+    "file": "public/images/catalog-originals/desk-calendar-20261211.png",
+    "altText": "Original illustrative mockup of desk calendar in charcoal and mustard",
+    "width": 1254,
+    "height": 1254,
+    "provenance": "Original built-in image_gen mockup; no competitor image input"
+  },
+  {
+    "slug": "personalised-wall-calendar",
+    "file": "public/images/catalog-originals/wall-calendar-20261211.png",
+    "altText": "Original illustrative mockup of wall calendar in charcoal and mustard",
+    "width": 1254,
+    "height": 1254,
+    "provenance": "Original built-in image_gen mockup; no competitor image input"
+  },
+  {
+    "slug": "custom-self-inking-stamp",
+    "file": "public/images/catalog-originals/self-inking-stamp-20261211.png",
+    "altText": "Original illustrative mockup of self inking stamp in charcoal and mustard",
+    "width": 1254,
+    "height": 1254,
+    "provenance": "Original built-in image_gen mockup; no competitor image input"
+  },
+  {
+    "slug": "personalised-mouse-pad",
+    "file": "public/images/catalog-originals/mouse-pad-20261211.png",
+    "altText": "Original illustrative mockup of mouse pad in charcoal and mustard",
+    "width": 1254,
+    "height": 1254,
+    "provenance": "Original built-in image_gen mockup; no competitor image input"
+  }
+]

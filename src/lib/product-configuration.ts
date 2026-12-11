@@ -28,7 +28,7 @@ export function priceConfiguration(config: ProductConfiguration, quantity: numbe
   if (Object.keys(selections).some(key => !config.options.some(o => o.id === key))) throw new Error("Unknown option");
   let unit = config.unitPricePaise;
   for (const option of config.options) {
-    const selected = selections[option.id];
+    const selected = Object.prototype.hasOwnProperty.call(selections, option.id) ? selections[option.id] : undefined;
     if (!selected && !option.required) continue;
     const value = option.choices.find(c => c.id === selected);
     if (!value) throw new Error(`Select a valid ${option.label}`);
@@ -56,7 +56,9 @@ export function validateConfigurationSelection(config: ProductConfiguration, sel
   if (selection.revision !== config.revision) throw new Error('Product options changed. Reconfigure this item.');
   if (Object.keys(selection.fields).some(id => !config.fields.some(f => f.id === id))) throw new Error('Unknown customization field');
   for (const field of config.fields) {
-    const value = selection.fields[field.id]?.trim() || '';
+    const raw = Object.prototype.hasOwnProperty.call(selection.fields, field.id) ? selection.fields[field.id] : undefined;
+    if (raw !== undefined && typeof raw !== 'string') throw new Error(`Check ${field.label}`);
+    const value = raw?.trim() || '';
     if ((field.required && !value) || value.length > field.maxLength) throw new Error(`Check ${field.label}`);
   }
 }

@@ -1,0 +1,15 @@
+{
+  "status": "draft-only",
+  "priceAuthorization": "User requested copying competitor prices for later revision on 2026-12-11",
+  "source": "https://printo.in/p/document-printing-service-in-india",
+  "priceCaveat": "Displayed starting price for one piece; exact page count, paper, taxes, delivery and configuration not verified. Not a matched cost estimate or margin recommendation.",
+  "products": [
+    {"slug":"document-printing-unbound","name":"Document Printing — Loose Sheets","basePrice":6,"shortDescription":"A document-printing option for notes, forms and working copies.","description":"Keep your documents as separate sheets for filing, reviewing or sharing. Confirm page count, number of copies, colour mode and single- or double-sided printing before ordering. Paper options and final production specifications are pending verification."},
+    {"slug":"spiral-bound-document-printing","name":"Spiral-Bound Document Printing","basePrice":160,"shortDescription":"Organise reports, study notes and reference documents in a spiral-bound format.","description":"Bring related pages together in one document for study, meetings or everyday reference. Page count, paper, cover options, print mode and binding capacity must be confirmed before production."},
+    {"slug":"wiro-bound-document-printing","name":"Wire-Bound Document Printing","basePrice":160,"shortDescription":"A bound presentation format for reports, manuals and reference material.","description":"Prepare a coordinated document for presentations or repeat reference. Confirm the document size, page count, print mode, cover and available wire-binding specifications before placing an order."},
+    {"slug":"centre-stapled-document-printing","name":"Centre-Stapled Document Printing","basePrice":141,"shortDescription":"A booklet-style format for short documents and handouts.","description":"Arrange your document as a compact booklet for reading or distribution. Page count, page order, finished size, paper and finishing suitability must be checked before production."},
+    {"slug":"corner-stapled-document-printing","name":"Corner-Stapled Document Printing","basePrice":24,"shortDescription":"Keep short document sets together for meetings, coursework or administration.","description":"Group related pages into a simple handout or working document. Confirm the number of pages and copies, printing sides, colour mode and paper before production."}
+  ],
+  "imagePlan": {"status":"not sourced or uploaded","approach":"Use owner photographs of actual samples or original labelled illustrative mockups after specifications are confirmed. Competitor images have no verified reuse permission and must not be copied or hotlinked."},
+  "unverifiedFields": ["StarPress production capability","paper weights","sizes","page limits","colour options","turnaround","tax basis","delivery","minimum quantities","quantity price tiers","image rights"]
+}

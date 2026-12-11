@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 require('ts-node').register({ transpileOnly: true, compilerOptions: { module: 'commonjs', moduleResolution: 'node' } });
-const { productConfigurationSchema, priceConfiguration } = require('../src/lib/product-configuration.ts');
+const { productConfigurationSchema, priceConfiguration, validateConfigurationSelection } = require('../src/lib/product-configuration.ts');
 const config = productConfigurationSchema.parse({ version: 1, revision: 1, quantity: { unit: 'pack', piecesPerUnit: 100, minimum: 1, maximum: 10, step: 1 }, unitPricePaise: 29900, options: [{ id: 'paper', label: 'Paper', required: true, choices: [{ id: 'premium', label: 'Premium', pricePaise: 1000 }] }], addOns: [{ id: 'design', label: 'Design', pricePaise: 50000, charge: 'per_order' }], fields: [], artwork: { mode: 'required', instructions: 'Upload print-ready artwork' } });
 assert.deepEqual(priceConfiguration(config, 2, { paper: 'premium' }, ['design']), { totalPaise: 111800, quantity: 2, pieces: 200, revision: 1 });
 for (const quantity of [0, 1.5, 11, NaN]) assert.throws(() => priceConfiguration(config, quantity, { paper: 'premium' }, []));
@@ -10,6 +10,15 @@ assert.throws(() => priceConfiguration(config, 1, { paper: 'premium', injected: 
 assert.throws(() => priceConfiguration(config, 1, { paper: 'premium' }, ['design', 'design']));
 assert.throws(() => priceConfiguration(config, 1, { paper: 'premium' }, ['fake']));
 assert.equal(productConfigurationSchema.safeParse({ ...config, options: [...config.options, ...config.options] }).success, false);
+assert.throws(() => priceConfiguration(config, 1, Object.create({ paper: 'premium' }), []), /Select a valid Paper/);
+const optionalPrototypeOption = { ...config, options: [{ id: 'constructor', label: 'Finish', required: false, choices: [{ id: 'standard', label: 'Standard', pricePaise: 0 }] }] };
+assert.equal(priceConfiguration(optionalPrototypeOption, 1, {}, []).totalPaise, config.unitPricePaise);
+const fieldConfig = { ...config, fields: [{ id: 'constructor', label: 'Text', required: false, maxLength: 10 }] };
+assert.doesNotThrow(() => validateConfigurationSelection(fieldConfig, { revision: 1, selections: {}, addOnIds: [], fields: {} }));
+const requiredField = { ...fieldConfig, fields: [{ ...fieldConfig.fields[0], required: true }] };
+assert.throws(() => validateConfigurationSelection(requiredField, { revision: 1, selections: {}, addOnIds: [], fields: Object.create({ constructor: 'inherited' }) }), /Check Text/);
+assert.throws(() => validateConfigurationSelection(fieldConfig, { revision: 1, selections: {}, addOnIds: [], fields: { constructor: 1 } }), /Check Text/);
+console.log('PASS: inherited options/customizations rejected and prototype-named optional fields handled');
 console.log('PASS: configuration pricing, quantity bounds, required options, unknown selections and duplicate identifiers');
 const Module = require('node:module');
 const path = require('node:path');

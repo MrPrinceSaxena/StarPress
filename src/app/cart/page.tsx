@@ -1,5 +1,6 @@
 "use client";
 
+import { cartQuantityControls } from "@/lib/cart-quantity";
 import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -362,13 +363,14 @@ export default function CartPage() {
                         <div className="flex items-center justify-between sm:justify-end gap-3 xs:gap-4 sm:gap-6 w-full sm:w-auto pt-3 sm:pt-0 border-t sm:border-t-0 border-border-subtle">
                           {/* Quantity Counter */}
                           {(() => {
-                            const maxStock = item.stockQuantity !== undefined ? item.stockQuantity : 5000;
-                            const isAtMax = item.quantity >= maxStock;
+                            const controls = cartQuantityControls(item);
+                            const isAtMax = controls.increase === null;
                             return (
                               <div className="flex items-center border border-border-subtle rounded-xl bg-bg-surface-alt shrink-0">
                                 <button
                                   type="button"
-                                  onClick={() => updateQuantity(item.id, item.quantity - 1)}
+                                  disabled={controls.decrease === null}
+                                  onClick={() => controls.decrease !== null && updateQuantity(item.id, controls.decrease)}
                                   className="w-9 h-9 sm:w-9 sm:h-9 flex items-center justify-center text-text-secondary hover:text-text-primary hover:bg-black/5 dark:hover:bg-white/5 rounded-l-xl transition-colors active:scale-90"
                                   aria-label="Decrease quantity"
                                 >
@@ -380,14 +382,14 @@ export default function CartPage() {
                                 <button
                                   type="button"
                                   disabled={isAtMax}
-                                  onClick={() => updateQuantity(item.id, item.quantity + 1)}
+                                  onClick={() => controls.increase !== null && updateQuantity(item.id, controls.increase)}
                                   className={`w-9 h-9 sm:w-9 sm:h-9 flex items-center justify-center text-text-secondary rounded-r-xl transition-colors ${
                                     isAtMax
                                       ? "opacity-30 cursor-not-allowed"
                                       : "hover:text-text-primary hover:bg-black/5 dark:hover:bg-white/5 active:scale-90"
                                   }`}
                                   aria-label="Increase quantity"
-                                  title={isAtMax ? `Max available stock reached (${maxStock})` : "Increase quantity"}
+                                  title={isAtMax ? "Maximum permitted quantity reached" : "Increase quantity"}
                                 >
                                   <Plus size={14} />
                                 </button>

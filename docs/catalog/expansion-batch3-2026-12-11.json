@@ -1,0 +1,62 @@
+{
+  "status": "draft-only",
+  "researchedOn": "2026-12-11",
+  "currency": "INR",
+  "priceCaveat": "User-approved provisional competitor starting prices; options, taxes, delivery and fulfilment not matched. Confirm before publication.",
+  "sources": [
+    {
+      "slugs": [
+        "custom-printed-tote-bag",
+        "personalised-photo-album",
+        "custom-basic-rubber-stamp"
+      ],
+      "url": "https://www.vistaprint.in/",
+      "priceBasis": "Homepage BUY 1 prices: tote bag INR 345; photo album INR 715; basic rubber stamp INR 180."
+    },
+    {
+      "slugs": [
+        "open-shop-led-neon-sign"
+      ],
+      "url": "https://www.neonmantra.in/collections/neon-under-2500",
+      "priceBasis": "Open Restaurant Neon Sign collection listing: From Rs. 2,099.00. Search snippet differed; opened collection value used. Product detail could not be retrieved."
+    }
+  ],
+  "products": [
+    {
+      "slug": "custom-printed-tote-bag",
+      "name": "Custom Printed Tote Bag",
+      "categorySlug": "photo-custom-printing",
+      "basePrice": 345,
+      "shortDescription": "Give your artwork or business identity a practical place in everyday carry.",
+      "description": "Create a personalised tote bag concept for gifting, events or your brand. Confirm bag dimensions, fabric, handle construction, print area and artwork suitability before production. Final options and pricing require review."
+    },
+    {
+      "slug": "personalised-photo-album",
+      "name": "Personalised Photo Album",
+      "categorySlug": "photo-custom-printing",
+      "basePrice": 715,
+      "shortDescription": "Bring photographs together in a keepsake built around your story.",
+      "description": "Plan a photo album for family memories, a celebration or a creative portfolio. Choose and arrange your images, then confirm page count, finished size, cover, paper and binding before production. Image preparation and final layout require review."
+    },
+    {
+      "slug": "custom-basic-rubber-stamp",
+      "name": "Custom Basic Rubber Stamp",
+      "categorySlug": "stationery",
+      "basePrice": 180,
+      "shortDescription": "A personalised manual stamp concept for everyday office marking.",
+      "description": "Prepare a simple text or business-detail impression for use with a separate ink pad. Confirm impression dimensions, handle, ink compatibility and whether an ink pad is included before ordering. Artwork requires approval; no official certification is implied."
+    },
+    {
+      "slug": "open-shop-led-neon-sign",
+      "name": "OPEN Shop LED Neon Sign",
+      "categorySlug": "outdoor-advertising",
+      "basePrice": 2099,
+      "shortDescription": "Plan an illuminated OPEN message for a shop, cafe or reception display.",
+      "description": "Create a clear OPEN display concept using an original lettering layout. Confirm dimensions, colour, backing, mounting, power supply and installation requirements before production. Location suitability and weather resistance require confirmation; outdoor use is not assumed."
+    }
+  ],
+  "imagePlan": {
+    "status": "pending original visuals"
+  },
+  "selectionRationale": "Tote bags extend branded carry beyond existing paper bags; albums complement photo prints; manual stamps differ from self-inking stamps; a fixed OPEN message is a use-specific alternative to existing custom neon listings. No exact matching catalog slugs or titles found. Relevance inferred from competitor offerings, not verified sales-volume data."
+}

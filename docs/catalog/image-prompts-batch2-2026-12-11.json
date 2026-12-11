@@ -1,0 +1,26 @@
+[
+  {
+    "name": "desk-calendar",
+    "prompt": "Use case: product-mockup. Original square ecommerce product illustration: a freestanding tent-base desk calendar with top wire binding, one clean page with a generic grid of empty date cells, abstract charcoal and mustard artwork above grid; no month names or numbers. Consistent premium minimal print-store catalog style, light warm-white studio backdrop, soft realistic shadow, three-quarter angle, product fully visible with margins and occupying 70 percent of frame. No competitor logos, no watermark, no certification or quality claims. Small legible bottom caption exactly \"Illustrative mockup\". Physically plausible construction. Original design, not a reproduction of any competitor photograph.",
+    "tool": "built-in image_gen",
+    "file": "public/images/catalog-originals/desk-calendar-20261211.png"
+  },
+  {
+    "name": "wall-calendar",
+    "prompt": "Use case: product-mockup. Original square ecommerce product illustration: a wall calendar hanging from a small top wire loop against a seamless light wall, top wire binding, one clean page with abstract charcoal and mustard artwork above a generic grid of empty date cells; no month names or numbers. Consistent premium minimal print-store catalog style, light warm-white studio backdrop, soft realistic shadow, three-quarter angle, product fully visible with margins and occupying 70 percent of frame. No competitor logos, no watermark, no certification or quality claims. Small legible bottom caption exactly \"Illustrative mockup\". Physically plausible construction. Original design, not a reproduction of any competitor photograph.",
+    "tool": "built-in image_gen",
+    "file": "public/images/catalog-originals/wall-calendar-20261211.png"
+  },
+  {
+    "name": "self-inking-stamp",
+    "prompt": "Use case: product-mockup. Original square ecommerce product illustration: one realistic compact rectangular self-inking office stamp, charcoal black plastic housing with subtle mustard accent, standing upright on white desk beside a small sheet bearing an abstract rectangular sample impression with horizontal lines, no official seals or readable company names. Consistent premium minimal print-store catalog style, light warm-white studio backdrop, soft realistic shadow, three-quarter angle, product fully visible with margins and occupying 70 percent of frame. No competitor logos, no watermark, no certification or quality claims. Small legible bottom caption exactly \"Illustrative mockup\". Physically plausible construction. Original design, not a reproduction of any competitor photograph.",
+    "tool": "built-in image_gen",
+    "file": "public/images/catalog-originals/self-inking-stamp-20261211.png"
+  },
+  {
+    "name": "mouse-pad",
+    "prompt": "Use case: product-mockup. Original square ecommerce product illustration: one rectangular rounded-corner printed mouse pad lying flat, fabric top with original geometric charcoal gray and mustard-yellow artwork, thin dark rubber edge visible, no mouse or other accessories. Consistent premium minimal print-store catalog style, light warm-white studio backdrop, soft realistic shadow, three-quarter angle, product fully visible with margins and occupying 70 percent of frame. No competitor logos, no watermark, no certification or quality claims. Small legible bottom caption exactly \"Illustrative mockup\". Physically plausible construction. Original design, not a reproduction of any competitor photograph.",
+    "tool": "built-in image_gen",
+    "file": "public/images/catalog-originals/mouse-pad-20261211.png"
+  }
+]

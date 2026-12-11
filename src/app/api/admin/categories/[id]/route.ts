@@ -9,6 +9,23 @@ import { db } from "@/lib/db";
 import { deleteStorageImage, BUCKETS } from "@/lib/supabase/storage";
 import { invalidateCatalogCache } from "@/server/products";
 
+// Cleanup is best-effort after persistence; a cleanup outage must not undo a saved edit.
+async function cleanupCategoryImage(url: string) {
+  try {
+    const [categories, products, settings] = await Promise.all([
+      db.category.count({ where: { imageUrl: url } }),
+      db.productImage.count({ where: { url } }),
+      db.storeSetting.findMany({ select: { value: true } }),
+    ]);
+    if (categories || products || settings.some(setting => JSON.stringify(setting.value).includes(url))) return;
+    if (!await deleteStorageImage(url, BUCKETS.CATEGORY_IMAGES)) {
+      console.warn('[Category images] Cleanup deferred.');
+    }
+  } catch {
+    console.warn('[Category images] Reference check unavailable; image retained.');
+  }
+}
+
 interface RouteParams {
   params: { id: string };
 }
@@ -37,16 +54,9 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     if (body.displayOrder !== undefined)
       updateData.displayOrder = body.displayOrder;
 
-    // If image is being replaced or removed, clean up old image from storage
-    if (body.imageUrl !== undefined) {
-      const existing = await db.category.findUnique({
-        where: { id: params.id },
-        select: { imageUrl: true },
-      });
-      if (existing?.imageUrl && existing.imageUrl !== body.imageUrl) {
-        await deleteStorageImage(existing.imageUrl, BUCKETS.CATEGORY_IMAGES);
-      }
-    }
+    const previous = body.imageUrl !== undefined
+      ? await db.category.findUnique({ where: { id: params.id }, select: { imageUrl: true } })
+      : null;
 
     const category = await db.category.update({
       where: { id: params.id },
@@ -55,6 +65,10 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
         _count: { select: { products: true } },
       },
     });
+
+    if (previous?.imageUrl && previous.imageUrl !== category.imageUrl) {
+      await cleanupCategoryImage(previous.imageUrl);
+    }
 
 
     // Audit log
@@ -107,58 +121,34 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
 
-    // Check if category has products
-    const category = await db.category.findUnique({
-      where: { id: params.id },
-      include: { _count: { select: { products: true } } },
+    const category = await db.$transaction(async tx => {
+      // Prevent concurrent category removal while references are reassigned.
+      await tx.$queryRaw`SELECT id FROM "Category" WHERE id = ${params.id} FOR UPDATE`;
+      const current = await tx.category.findUnique({
+        where: { id: params.id }, include: { _count: { select: { products: true } } },
+      });
+      if (!current) return null;
+      if (current._count.products > 0) {
+        if (current.slug === "uncategorized") {
+          throw Object.assign(new Error("Reassign products before deleting Uncategorized."), { statusCode: 409 });
+        }
+        const fallback = await tx.category.upsert({
+          where: { slug: "uncategorized" }, update: {},
+          create: { name: "Uncategorized", slug: "uncategorized", description: "Products without a specific category", displayOrder: 999 },
+        });
+        await tx.product.updateMany({ where: { categoryId: params.id }, data: { categoryId: fallback.id } });
+      }
+      await tx.category.delete({ where: { id: params.id } });
+      await tx.adminAuditLog.create({ data: {
+        adminEmail: auth.user?.email || auth.user!.id,
+        entityType: "category", entityId: params.id, action: "delete",
+        changes: { name: current.name, slug: current.slug },
+        ipAddress: request.headers.get("x-forwarded-for") || null,
+      } });
+      return current;
     });
-
-    if (!category) {
-      return NextResponse.json(
-        { error: "Category not found." },
-        { status: 404 }
-      );
-    }
-
-    if (category._count.products > 0) {
-      // Get or create "Uncategorized" fallback
-      const fallback = await db.category.upsert({
-        where: { slug: "uncategorized" },
-        update: {},
-        create: {
-          name: "Uncategorized",
-          slug: "uncategorized",
-          description: "Products without a specific category",
-          displayOrder: 999,
-        },
-      });
-
-      // Move products to fallback category
-      await db.product.updateMany({
-        where: { categoryId: params.id },
-        data: { categoryId: fallback.id },
-      });
-    }
-
-    if (category.imageUrl) {
-      await deleteStorageImage(category.imageUrl, BUCKETS.CATEGORY_IMAGES);
-    }
-
-    await db.category.delete({ where: { id: params.id } });
-
-    // Audit log
-    try {
-      await db.adminAuditLog.create({
-        data: {
-          adminEmail: auth.user?.email || "admin@example.com",
-          entityType: "category",
-          entityId: params.id,
-          action: "delete",
-          changes: { name: category.name, slug: category.slug },
-          ipAddress: request.headers.get("x-forwarded-for") || null,
-        },
-      });
-    } catch {}
+    if (!category) return NextResponse.json({ error: "Category not found." }, { status: 404 });
+    if (category.imageUrl) await cleanupCategoryImage(category.imageUrl);
 
     invalidateCatalogCache();
     return NextResponse.json({ success: true });
@@ -169,7 +159,7 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
     );
     return NextResponse.json(
       { error: error?.message || "Failed to delete category." },
-      { status: 500 }
+      { status: error?.statusCode === 409 ? 409 : 500 }
     );
   }
 }
