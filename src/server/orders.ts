@@ -1,3 +1,4 @@
+import {allocations,moveVariants} from './variant-stock'
 import type { ConfigurationSelection } from "@/lib/product-configuration";
 import { orderRequestHash, assertSameOrderRequest, claimOrderCoupon, mergeOrderNotes } from "./order-integrity";
 import { db } from "@/lib/db";
@@ -152,6 +153,7 @@ export async function createOrder(input: CreateOrderInput, client: typeof db = d
 
   // 5. Pre-order stock validation — reject if any tracked product has insufficient stock
   for (const snap of quote.lineSnapshots) {
+    if(allocations(snap).length)continue;
     if (snap.productId || snap.productSlug) {
       try {
         const dbProd = await client.product.findFirst({
@@ -161,9 +163,9 @@ export async function createOrder(input: CreateOrderInput, client: typeof db = d
               ...(snap.productSlug ? [{ slug: snap.productSlug }] : []),
             ],
           },
-          select: { trackInventory: true, stockQuantity: true, name: true },
+          select: { details:true,trackInventory: true, stockQuantity: true, name: true },
         });
-        if (dbProd && dbProd.trackInventory && dbProd.stockQuantity < snap.quantity) {
+        if (dbProd && !(dbProd.details as any)?.allowBackorders && dbProd.trackInventory && dbProd.stockQuantity < snap.quantity) {
           const err = new Error(
             `Insufficient stock for "${dbProd.name}". Available: ${dbProd.stockQuantity}, Requested: ${snap.quantity}.`
           );
@@ -281,6 +283,7 @@ export async function createOrder(input: CreateOrderInput, client: typeof db = d
         notes: finalNotes,
         items: {
           create: quote.lineSnapshots.map((item) => ({
+            allocations:item.specs.allocations?.length?{create:item.specs.allocations.map((v:any)=>({variantId:v.id,quantity:v.quantity,unitPrice:v.unitPrice,sku:v.sku}))}:undefined,
             productId: item.productId || null,
             productName: item.productName,
             productSlug: item.productSlug,
@@ -302,6 +305,7 @@ export async function createOrder(input: CreateOrderInput, client: typeof db = d
         // Atomically decrement stock for all tracked products within the same transaction
         await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${created.id} FOR UPDATE`;
         for (const item of created.items) {
+          if(await moveVariants(tx,item))continue;
           if (!item.productId && !item.productSlug) continue;
           const prod = await tx.product.findFirst({
             where: {
@@ -310,14 +314,15 @@ export async function createOrder(input: CreateOrderInput, client: typeof db = d
                 ...(item.productSlug ? [{ slug: item.productSlug }] : []),
               ],
             },
-            select: { id: true, name: true, trackInventory: true, stockQuantity: true },
+            select: { details:true,inventoryMode:true,id: true, name: true, trackInventory: true, stockQuantity: true },
           });
+          if(prod?.inventoryMode==="variant")throw Error("Reconfigure this item")
           if (prod?.trackInventory) {
             const decResult = await tx.product.updateMany({
               where: {
                 id: prod.id,
                 trackInventory: true,
-                stockQuantity: { gte: item.quantity },
+                stockQuantity: (prod.details as any)?.allowBackorders?undefined:{ gte: item.quantity },
               },
               data: {
                 stockQuantity: { decrement: item.quantity },
@@ -756,6 +761,7 @@ export async function updateOrderStatus(
       if (existing.status === OrderStatus.CANCELLED && normalizedStatus !== "CANCELLED" && existing.stockRestoredAt) {
         for (const item of [...existing.items].sort((a, b) => (a.productId || "").localeCompare(b.productId || ""))) {
           if (!item.productId) continue;
+          if(await moveVariants(tx,item))continue;
           const product = await tx.product.findUnique({ where: { id: item.productId } });
           if (!product?.trackInventory) continue;
           const allocated = await tx.product.updateMany({
@@ -790,6 +796,7 @@ export async function updateOrderStatus(
 
         if (claimRestock.count > 0) {
           for (const item of existing.items) {
+            if(await moveVariants(tx,item,true))continue;
             if (!item.productId) continue;
             await tx.product.updateMany({
               where: { id: item.productId, trackInventory: true },
@@ -927,6 +934,7 @@ export async function createAdminOrder(
         for (const item of [...cleanItems].sort((a, b) => (a.productId || "").localeCompare(b.productId || ""))) {
           if (!item.productId) continue;
           const product = await tx.product.findUnique({ where: { id: item.productId } });
+          if(product?.inventoryMode==="variant")throw Error("Use configured checkout for variants")
           if (!product?.trackInventory) continue;
           const allocated = await tx.product.updateMany({
             where: { id: product.id, trackInventory: true, stockQuantity: { gte: item.quantity } },

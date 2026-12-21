@@ -50,7 +50,8 @@ export default function CatalogProductCard({ product }: CatalogProductCardProps)
         price: product.basePrice,
         imageSrc: product.images[0] || "/images/hero-composition.jpg",
         href: `/shop/${product.slug}`,
-        stockQuantity: product.stockQuantity,
+        stockQuantity: product.trackInventory===false?undefined:product.stockQuantity,
+        specs:{legacyPricing:product},
         inStock: product.inStock,
       },
       1
@@ -61,7 +62,7 @@ export default function CatalogProductCard({ product }: CatalogProductCardProps)
     }, 1500);
   };
 
-  const maxDiscount = Math.max(...product.quantityTiers.map((t) => t.discountPercent), 0);
+  const maxDiscount = product.configured?0:Math.max(...product.quantityTiers.map((t) => t.discountPercent), 0);
 
   return (
     <div className="group relative flex flex-col bg-bg-surface rounded-2xl border border-border-subtle p-4 transition-all duration-300 hover:-translate-y-1.5 hover:border-brand-yellow/50 hover:shadow-xl hover:shadow-black/10 dark:hover:shadow-black/50">
@@ -128,7 +129,7 @@ export default function CatalogProductCard({ product }: CatalogProductCardProps)
 
           {/* Rating & Stock Availability Strip */}
           <div className="flex items-center justify-between gap-2 mb-3">
-            <StarRating rating={product.rating} reviewCount={product.reviewCount} />
+            {product.reviewCount>0&&<StarRating rating={product.rating} reviewCount={product.reviewCount} />}
             {product.trackInventory !== false && (
               isOutOfStock ? (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-500/10 text-rose-500 border border-rose-500/20 shrink-0">
@@ -158,7 +159,7 @@ export default function CatalogProductCard({ product }: CatalogProductCardProps)
               </span>
             </div>
             <span className="text-[11px] text-text-muted">
-              {product.sizeOptions.length} sizes
+              {product.configured?"Custom options":product.sizeOptions.length+" sizes"}
             </span>
           </div>
         </div>
@@ -167,14 +168,14 @@ export default function CatalogProductCard({ product }: CatalogProductCardProps)
         <div className="grid grid-cols-5 gap-2 pt-1">
           <Link
             href={`/shop/${product.slug}`}
-            className="col-span-4 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg bg-bg-surface-alt border border-border-subtle hover:border-brand-yellow/60 hover:text-brand-yellow text-xs font-bold text-text-primary transition-all group/btn min-w-0"
+            className="col-span-4 only:col-span-5 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg bg-bg-surface-alt border border-border-subtle hover:border-brand-yellow/60 hover:text-brand-yellow text-xs font-bold text-text-primary transition-all group/btn min-w-0"
           >
             <SlidersHorizontal size={13} className="shrink-0" />
             <span className="truncate">Customize & Price</span>
             <ArrowRight size={13} className="group-hover/btn:translate-x-1 transition-transform shrink-0" />
           </Link>
 
-          <button
+          {!product.configured&&<button
             type="button"
             disabled={isOutOfStock}
             onClick={handleQuickAdd}
@@ -190,7 +191,7 @@ export default function CatalogProductCard({ product }: CatalogProductCardProps)
             ) : (
               <ShoppingBag size={16} className="stroke-[2.5]" />
             )}
-          </button>
+          </button>}
         </div>
       </div>
     </div>

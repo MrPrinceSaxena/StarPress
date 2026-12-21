@@ -24,6 +24,9 @@
     "test:audit": "node scripts/local-check.cjs audit",
     "build:local": "node scripts/local-check.cjs build",
     "test:local": "node scripts/local-check.cjs all",
+    "test:options": "node scripts/test-product-options.cjs",
+    "test:product-workflow": "node scripts/test-product-workflow.cjs",
+    "seed:product-templates": "node scripts/seed-product-templates.cjs",
     "test:configuration": "node scripts/test-product-configuration.cjs"
   },
   "prisma": {

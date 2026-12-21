@@ -1,6 +1,7 @@
 "use client";
 
 import { validateConfigurationSelection, priceConfiguration, productConfigurationSchema, configurationSelectionSchema } from "@/lib/product-configuration";
+import {calculateProductPrice} from "@/lib/pricing"
 import React, { createContext, useContext, useEffect, useState } from "react";
 
 export interface CartItemCustomizations {
@@ -88,12 +89,18 @@ function validStoredItems(value: unknown): CartItem[] {
 function validateCartAddition(item: CartItem): CartItem | null {
   if (!Number.isSafeInteger(item.quantity) || item.quantity <= 0 ||
       (item.stockQuantity !== undefined && item.quantity > item.stockQuantity)) return null;
+  if(item.specs?.legacyPricing&&!item.specs.configurationSelection){
+ try{
+ const price=calculateProductPrice(item.specs.legacyPricing,item).totalPrice/item.quantity
+ return Number.isFinite(price)&&price>=0?{...item,price}:null
+ }catch{return null}
+ }
   if (!item.specs?.configurationSelection) return Number.isFinite(item.price) && item.price >= 0 ? item : null;
   try {
     const config = productConfigurationSchema.parse(item.specs.configuration);
     const selection = configurationSelectionSchema.parse(item.specs.configurationSelection);
     validateConfigurationSelection(config, selection);
-    const priced = priceConfiguration(config, item.quantity, selection.selections, selection.addOnIds);
+    const priced = priceConfiguration(config, item.quantity, selection.selections, selection.addOnIds,selection.answers);
     return { ...item, price: priced.totalPaise / 100 / item.quantity };
   } catch { return null; }
 }
@@ -216,11 +223,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             const config = productConfigurationSchema.parse(item.specs.configuration);
             const selection = configurationSelectionSchema.parse(item.specs.configurationSelection);
             validateConfigurationSelection(config, selection);
-            const price = priceConfiguration(config, finalQty, selection.selections, selection.addOnIds);
+            const price = priceConfiguration(config, finalQty, selection.selections, selection.addOnIds,selection.answers);
             return { ...item, quantity: finalQty, price: price.totalPaise / 100 / finalQty };
           } catch { return item; }
         }
-        return { ...item, quantity: finalQty };
+        return validateCartAddition({...item,quantity:finalQty})??item;
       })
     );
   };

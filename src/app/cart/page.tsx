@@ -1,6 +1,7 @@
 "use client";
 
 import { cartQuantityControls } from "@/lib/cart-quantity";
+import SelectionSummary from "@/components/shop/SelectionSummary";
 import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -330,6 +331,7 @@ export default function CartPage() {
                               )}
                             </div>
 
+                            <SelectionSummary item={item}/>
                             {/* Inscription Display */}
                             {(item.customText || item.customizations?.personalizedText) && (
                               <div className="text-xs text-amber-300/90 bg-amber-500/[0.08] border border-amber-500/20 px-2.5 py-1 rounded-lg inline-flex items-center gap-2 max-w-full">

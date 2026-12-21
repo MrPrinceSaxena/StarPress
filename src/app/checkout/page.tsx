@@ -1,5 +1,6 @@
 "use client";
 
+import SelectionSummary from "@/components/shop/SelectionSummary";
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -1392,6 +1393,7 @@ export default function CheckoutPage() {
                                   {customText}
                                 </p>
                               )}
+                            <SelectionSummary item={item}/>
                               {sizeLabel && (
                                 <p className="text-[11px] text-text-secondary">{sizeLabel}</p>
                               )}

@@ -6,9 +6,10 @@ import { CatalogProduct } from "@/lib/catalog";
 
 export interface ProductTabsProps {
   product: CatalogProduct;
+ specs?:import('@/lib/product-options/model').Studio['specs']
 }
 
-export default function ProductTabs({ product }: ProductTabsProps) {
+export default function ProductTabs({ product,specs }: ProductTabsProps) {
   const [activeTab, setActiveTab] = useState<"overview" | "specs" | "artwork" | "shipping">("overview");
 
   const tabs = [
@@ -22,7 +23,7 @@ export default function ProductTabs({ product }: ProductTabsProps) {
     <div className="mt-16 md:mt-24 pt-12 border-t border-border-subtle">
       {/* Tabs Header */}
       <div className="flex items-center gap-2 border-b border-border-subtle pb-px overflow-x-auto scrollbar-none no-scrollbar overscroll-x-contain">
-        {tabs.map((tab) => {
+        {tabs.filter(t=>t.id!=="specs"||specs?.length||Object.keys(product.specifications).length).map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
           return (
@@ -77,6 +78,8 @@ export default function ProductTabs({ product }: ProductTabsProps) {
             <div className="rounded-2xl border border-border-subtle overflow-hidden bg-bg-surface overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs sm:text-sm min-w-[280px]">
                 <tbody>
+ {Array.from(new Set(specs?.map(s=>s.group))).map(group=><React.Fragment key={group}><tr><th colSpan={2} className="p-4 bg-bg-surface-alt">{group}</th></tr>{specs?.filter(s=>s.group===group).map((s,i)=><tr key={i}><th className="p-4">{s.label}</th><td className="p-4">{s.value}</td></tr>)}</React.Fragment>)}
+
                   {Object.entries(product.specifications).map(([key, val], idx) => (
                     <tr
                       key={idx}

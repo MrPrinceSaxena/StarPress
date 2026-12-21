@@ -1,3 +1,4 @@
+import {moveVariants} from './variant-stock'
 import { db } from "@/lib/db";
 import { OrderStatus } from "@prisma/client";
 import { auditPaymentEvent } from "@/server/payment-audit";
@@ -57,6 +58,7 @@ export async function expireStaleOrders(client: typeof db = db): Promise<{
 
         if (claimRestock.count > 0) {
           for (const item of current.items) {
+            if(await moveVariants(tx,item,true))continue;
             if (!item.productId) continue;
             await tx.product.updateMany({
               where: { id: item.productId, trackInventory: true },

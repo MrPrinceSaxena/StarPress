@@ -1,3 +1,7 @@
+import {Prisma} from '@prisma/client'
+import {Changes} from '@/lib/validation/admin-product'
+import {commitConfiguration} from './product-studio'
+import {plainOptions} from '@/lib/plain-options'
 import { db } from "@/lib/db";
 import { getAllProducts, getAllCategories, CATALOG_CATEGORIES, PRODUCT_SLUG_ALIASES, type CatalogProduct, type CatalogCategory } from "@/lib/catalog";
 import { persistentStore } from "@/server/storage";
@@ -15,6 +19,7 @@ export interface ListAdminProductsOptions {
 }
 
 export interface AdminProductDto {
+ details?:unknown;
   id: string;
   sku: string;
   name: string;
@@ -175,7 +180,7 @@ export async function listAdminProducts(options: ListAdminProductsOptions = {}) 
       const basePrice = Number(p.basePrice);
       const costPerUnit = p.costPerUnit ? Number(p.costPerUnit) : null;
       return {
-        id: p.id,
+        details:p.details,id: p.id,
         sku: p.sku || `SP-${p.slug.substring(0, 8).toUpperCase()}`,
         name: p.name,
         slug: p.slug,
@@ -401,7 +406,7 @@ export async function getAdminProductById(idOrSlug: string): Promise<AdminProduc
       const basePrice = Number(p.basePrice);
       const costPerUnit = p.costPerUnit ? Number(p.costPerUnit) : null;
       return {
-        id: p.id,
+        details:p.details,id: p.id,
         sku: p.sku || `SP-${p.slug.substring(0, 8).toUpperCase()}`,
         name: p.name,
         slug: p.slug,
@@ -538,7 +543,7 @@ export async function getAdminProductById(idOrSlug: string): Promise<AdminProduc
  * Create a new product and log audit action
  */
 export async function createAdminProduct(
-  data: {
+  data: Changes & {
     name: string;
     sku?: string;
     slug?: string;
@@ -585,6 +590,7 @@ export async function createAdminProduct(
     }
   }
 
+  if(rawCatId&&!resolvedCategoryId)throw Error("Choose a valid category")
   if (!resolvedCategoryId) {
     const firstCat = await db.category.findFirst({ orderBy: { displayOrder: "asc" } }).catch(() => null);
     if (firstCat) {
@@ -645,10 +651,13 @@ export async function createAdminProduct(
 
   // 5. Create product in live PostgreSQL with connected images
   try {
-    const createdProduct = await db.product.create({
+    const createdProduct = await db.$transaction(async tx=>{
+ if(await tx.productVariant.findUnique({where:{sku:uniqueSku}}))throw Error("SKU already belongs to a variant")
+ if(data.status==="published"&&data.setup&&!data.setup.publish)throw Error("Publish the ordering configuration with this product")
+ const row=await tx.product.create({
       data: {
         name: data.name.trim(),
-        slug: uniqueSlug,
+        details:data.details,slug: uniqueSlug,
         sku: uniqueSku,
         description: data.description || "",
         shortDescription: data.shortDescription || "",
@@ -686,6 +695,9 @@ export async function createAdminProduct(
     });
 
     // 6. Write admin audit log
+    if(data.setup)await commitConfiguration(tx,row.id,adminEmail,data.setup)
+ return row
+ },{timeout:30000})
     await db.adminAuditLog.create({
       data: {
         adminEmail,
@@ -753,7 +765,7 @@ export async function createAdminProduct(
  */
 export async function updateAdminProduct(
   id: string,
-  data: Partial<{
+  data: Changes & Partial<{
     name: string;
     sku: string;
     slug: string;
@@ -783,7 +795,11 @@ export async function updateAdminProduct(
     await db.$transaction(async (tx) => {
     // 1. Locate product in DB (by CUID, by slug, or by catalog ID)
     const catalogProd = getAllProducts().find((p) => p.id === id || p.slug === id);
+    const local=persistentStore.getCustomProducts().find(p=>p.id===id||p.slug===id)
+    const legacy=local||catalogProd
     const candidateSlugs = [id];
+    if(local)candidateSlugs.push(local.slug)
+
     if (id.startsWith("prod-")) {
       candidateSlugs.push(id.replace(/^prod-/, ""));
     }
@@ -853,6 +869,20 @@ export async function updateAdminProduct(
 
     // 3. Build whitelisted Prisma Product data
     const prismaData: Record<string, any> = { updatedAt: new Date() };
+    if(!targetProduct&&!legacy)throw Error("Product not found")
+ if(data.details&&Object.keys(data.details).length){
+ if(targetProduct)await tx.$queryRaw`SELECT id FROM "Product" WHERE id=${targetProduct.id} FOR UPDATE`
+ const current=targetProduct?await tx.product.findUnique({where:{id:targetProduct.id},select:{details:true}}):null
+ prismaData.details={...current?.details as object,...data.details}
+ }
+ if(data.sku&&await tx.productVariant.findFirst({where:{sku:{equals:data.sku,mode:"insensitive"}}}))throw Error("SKU already belongs to a variant")
+ if(targetProduct){
+ if(data.status==='published'&&!data.setup?.publish&&targetProduct.status!=='published'){
+ const row=await tx.productConfigurationDraft.findUnique({where:{productId:targetProduct.id}})
+ if(row&&!row.published)throw Error('Open the editor to publish the ordering draft first')
+ }
+ if(targetProduct.productTypeId&&data.basePrice!==undefined&&Number(targetProduct.basePrice)!==data.basePrice&&!data.setup?.publish)throw Error('Publish the configuration to update its price')
+ }
     if (data.name !== undefined) prismaData.name = data.name.trim();
     if (data.slug !== undefined && data.slug.trim()) prismaData.slug = slugify(data.slug);
     if (data.sku !== undefined) prismaData.sku = data.sku.trim();
@@ -884,27 +914,24 @@ export async function updateAdminProduct(
       });
       console.log(`[Update Product] Updated "${updatedProduct.name}" (${updatedProduct.id}) in database.`);
     } else {
-      const fallbackCat = resolvedCategoryId || (await tx.category.findFirst())?.id || "business-printing";
-      const slug = prismaData.slug || slugify(prismaData.name || id);
-      updatedProduct = await tx.product.create({
-        data: {
-          name: prismaData.name || (catalogProd?.name ?? "Custom Product"),
-          slug,
-          sku: prismaData.sku || generateSku(prismaData.name || slug),
-          description: prismaData.description || (catalogProd?.description ?? ""),
-          shortDescription: prismaData.shortDescription || (catalogProd?.shortDescription ?? ""),
-          categoryId: fallbackCat,
-          basePrice: prismaData.basePrice ?? (catalogProd?.basePrice ?? 100),
-          compareAtPrice: prismaData.compareAtPrice ?? null,
-          costPerUnit: prismaData.costPerUnit ?? null,
-          status: prismaData.status || "published",
-          isFeatured: prismaData.isFeatured ?? false,
-          trackInventory: prismaData.trackInventory ?? true,
-          stockQuantity: prismaData.stockQuantity ?? 100,
-          lowStockThreshold: prismaData.lowStockThreshold ?? 10,
-          metaTitle: prismaData.metaTitle || null,
-          metaDescription: prismaData.metaDescription || null,
-          metaKeywords: prismaData.metaKeywords || null,
+      // Materialize a known file-backed product under its original ID, with its media.
+      const prior=persistentStore.getProductOverrides()[legacy.id]||persistentStore.getProductOverrides()[legacy.slug]||{}
+      const original={...legacy,...prior}
+      const category=await tx.category.findFirst({where:{OR:[{slug:legacy.categorySlug||legacy.categoryId||'business-printing'},{id:legacy.categoryId||legacy.categorySlug||'business-printing'}]}})
+      const fallbackCat=resolvedCategoryId||category?.id||(await tx.category.upsert({where:{slug:legacy.categorySlug||'business-printing'},create:{slug:legacy.categorySlug||'business-printing',name:legacy.categoryName||'Business Printing'},update:{}})).id
+      const slug=prismaData.slug||legacy.slug
+      updatedProduct=await tx.product.create({
+        data:{
+          id:legacy.id, name:original.name,slug,
+          sku:original.sku||generateSku(original.name),
+          description:original.description,shortDescription:original.shortDescription,
+          categoryId:fallbackCat,basePrice:original.basePrice,
+          compareAtPrice:original.compareAtPrice,costPerUnit:original.costPerUnit,
+          status:original.status||'published',isFeatured:!!original.isFeatured,
+          trackInventory:original.trackInventory??true,stockQuantity:original.stockQuantity??5000,
+          lowStockThreshold:original.lowStockThreshold??25,
+          metaTitle:original.metaTitle,metaDescription:original.metaDescription,
+          metaKeywords:original.metaKeywords||original.tags?.join(', '),...prismaData,
         },
         include: {
           category: true,
@@ -915,29 +942,25 @@ export async function updateAdminProduct(
     }
 
     // 5. Handle image syncing with Supabase Storage cleanup
-    const imagesToSync = data.images;
+    const legacyImages=!targetProduct?(persistentStore.getProductOverrides()[legacy.id]?.images??persistentStore.getProductOverrides()[legacy.slug]?.images??legacy.images):undefined
+    const imagesToSync = data.images??legacyImages?.map((img:string|{url:string})=>typeof img==='string'?{url:img}:img);
     if (Array.isArray(imagesToSync) && updatedProduct) {
       try {
         // Retain detached storage objects for audited garbage collection.
         // Wipe old DB product images and insert new ones
-        await tx.productImage.deleteMany({
-          where: { productId: updatedProduct.id },
-        });
-
-        if (imagesToSync.length > 0) {
-          await tx.productImage.createMany({
-            data: imagesToSync.map((img: any, idx: number) => ({
-              productId: updatedProduct.id,
-              url: typeof img === "object" && img.url ? img.url : String(img),
-              altText: typeof img === "object" && img.altText ? img.altText : `${updatedProduct.name} Image ${idx + 1}`,
-              isPrimary: typeof img === "object" && img.isPrimary !== undefined ? img.isPrimary : idx === 0,
-              position: typeof img === "object" && img.position !== undefined ? img.position : idx,
-              displayOrder: idx,
-            })),
-          });
-        }
-
-        // Re-fetch product with newly synced images
+        const old=await tx.productImage.findMany({where:{productId:updatedProduct.id}})
+ const retained:string[]=[]
+ for(const [idx,img] of imagesToSync.entries()){
+ const match=old.find(r=>!retained.includes(r.id)&&r.url===img.url)
+ const values={url:img.url,altText:img.altText??match?.altText??updatedProduct.name,isPrimary:img.isPrimary??idx===0,position:img.position??idx,displayOrder:idx}
+ if(match){retained.push(match.id);await tx.productImage.update({where:{id:match.id},data:values})}
+ else await tx.productImage.create({data:{...values,productId:updatedProduct.id}})
+ }
+ const removed=old.filter(i=>!retained.includes(i.id)).map(i=>i.id)
+ if(removed.length){
+ await tx.productVariantImage.deleteMany({where:{imageId:{in:removed}}})
+ await tx.productImage.deleteMany({where:{productId:updatedProduct.id,id:{in:removed}}})
+ }
         updatedProduct = await tx.product.findUnique({
           where: { id: updatedProduct.id },
           include: {
@@ -952,6 +975,7 @@ export async function updateAdminProduct(
 
 
     // 6. Audit log
+    if(data.setup)await commitConfiguration(tx,updatedProduct.id,adminEmail,data.setup)
     if (updatedProduct) {
       try {
         await tx.adminAuditLog.create({
@@ -960,7 +984,7 @@ export async function updateAdminProduct(
             entityType: "product",
             entityId: updatedProduct.id,
             action: "update",
-            changes: data,
+            changes: {...data,setup:data.setup?.expectedRevision},
             ipAddress: ipAddress || null,
           },
         });
@@ -968,19 +992,20 @@ export async function updateAdminProduct(
         throw auditErr;
       }
     }
-    });
+    },{timeout:30000});
   } catch (err: any) {
     console.error("[Update Product] Database update failed:", err?.message || err);
-    throw new Error("Product could not be saved. Please retry.");
+    throw new Error("Product could not be saved. "+(err.code ? "Check SKU, slug and variant identifiers." : err.message));
   }
 
   // 7. Resilient sync to persistentStore
+  const {setup:ignored,...overrideData}=data
   if (updatedProduct) {
-    persistentStore.saveProductOverride(updatedProduct.id, data);
-    persistentStore.saveProductOverride(updatedProduct.slug, data);
+    persistentStore.saveProductOverride(updatedProduct.id, overrideData);
+    persistentStore.saveProductOverride(updatedProduct.slug, overrideData);
   }
   if (id !== updatedProduct?.id && id !== updatedProduct?.slug) {
-    persistentStore.saveProductOverride(id, data);
+    persistentStore.saveProductOverride(id, overrideData);
   }
 
   const catalogProd = getAllProducts().find((p) => p.id === id || p.slug === id);
@@ -1034,7 +1059,7 @@ export async function listAdminCategories() {
 export async function bulkUpdateProductStatus(ids: string[], status: string) {
   try {
     const res = await db.product.updateMany({
-      where: { id: { in: ids } },
+      where: { id: { in: ids },...(status==="published"?{OR:[{configurationDraft:null},{configurationDraft:{is:{published:{not:Prisma.DbNull}}}}]}:{}) },
       data: { status, updatedAt: new Date() },
     });
     invalidateCatalogCache();
@@ -1166,16 +1191,25 @@ async function fetchLiveCatalogProducts(): Promise<CatalogProduct[]> {
       let dbProducts: any[] = [];
       try {
         dbProducts = await db.product.findMany({
-          where: { status: { not: "archived" } },
+
           include: {
             category: true,
-            images: { orderBy: { position: 'asc' } }
+            configurationDraft:{select:{published:true}},variants:{where:{isActive:true},select:{trackInventory:true,stockQuantity:true}},images: { orderBy: { position: 'asc' } }
           }
         });
       } catch (err) {
         console.warn("[Live Catalog] DB fetch error:", err);
       }
 
+      for(const p of dbProducts){
+ p.configured=process.env.PRODUCT_CONFIGURATION_ENABLED!=="false"&&!!p.configurationDraft?.published
+ if(p.configured)p.basePrice=p.configurationDraft.published.unitPricePaise/100
+ if(p.details?.visibility?.onlineStore===false||p.productTypeId&&process.env.PRODUCT_CONFIGURATION_ENABLED==="false")p.status="archived"
+ if(p.inventoryMode==="variant"){
+ p.trackInventory=!p.variants.some((v:any)=>!v.trackInventory)
+ p.stockQuantity=p.variants.reduce((n:number,v:any)=>n+Math.max(0,v.stockQuantity),0)
+ }else if(p.details?.allowBackorders)p.trackInventory=false
+ }
       const overrides = persistentStore.getProductOverrides();
       const custom = persistentStore.getCustomProducts();
 
@@ -1237,7 +1271,9 @@ async function fetchLiveCatalogProducts(): Promise<CatalogProduct[]> {
           if (finalStatus === "draft" || finalStatus === "archived") return null;
 
           return {
-            ...prod,
+            ...prod,configured:dbMatch?.configured,slug:dbMatch?.slug||prod.slug,
+ ...(dbMatch?{metaTitle:dbMatch.metaTitle,metaDescription:dbMatch.metaDescription}:{}),
+ ...(dbMatch?{categorySlug:dbMatch.category.slug,categoryName:dbMatch.category.name,isFeatured:dbMatch.isFeatured}:{}),
             id: dbMatch ? dbMatch.id : prod.id,
             name: finalName,
             basePrice: finalPrice,
@@ -1274,7 +1310,7 @@ async function fetchLiveCatalogProducts(): Promise<CatalogProduct[]> {
             categorySlug: catSlug,
             categoryName: catName,
             basePrice: Number(c.basePrice || 0),
-            rating: 5.0,
+            rating: 0,
             reviewCount: Array.isArray(c.reviews) ? c.reviews.length : 0,
             shortDescription: c.shortDescription || c.description || "",
             description: c.description || "",
@@ -1282,27 +1318,7 @@ async function fetchLiveCatalogProducts(): Promise<CatalogProduct[]> {
             isFeatured: c.isFeatured || false,
             isBestSeller: false,
             tags: [catSlug || "custom-print"],
-            sizeOptions: [
-              { id: "std", label: "Standard", multiplier: 1, default: true },
-            ],
-            materialOptions: [
-              { id: "mat-std", label: "Premium Standard", extraPricePerUnit: 0, default: true },
-            ],
-            quantityTiers: [
-              { quantity: 100, discountPercent: 0, default: true },
-              { quantity: 250, discountPercent: 10 },
-              { quantity: 500, discountPercent: 20 },
-            ],
-            specifications: {
-              "Print Technology": "Commercial Offset & Digital Press",
-              "Turnaround Time": "2-3 Business Days",
-              "Shipping": "Pan-India Tracked Express",
-            },
-            features: [
-              "Commercial grade high-resolution print output",
-              "Rigid quality inspection before dispatch",
-              "Safe eco-friendly premium substrates",
-            ],
+            configured:c.configured,metaTitle:c.metaTitle,metaDescription:c.metaDescription,...plainOptions,
             trackInventory,
             stockQuantity,
             lowStockThreshold,
@@ -1330,7 +1346,7 @@ async function fetchLiveCatalogProducts(): Promise<CatalogProduct[]> {
             categorySlug: c.categorySlug || c.categoryId || "business-printing",
             categoryName: c.categoryName || "Business Printing",
             basePrice: Number(c.basePrice || 0),
-            rating: 5.0,
+            rating: 0,
             reviewCount: 0,
             shortDescription: c.shortDescription || c.description || "",
             description: c.description || "",
@@ -1338,27 +1354,7 @@ async function fetchLiveCatalogProducts(): Promise<CatalogProduct[]> {
             isFeatured: c.isFeatured || false,
             isBestSeller: false,
             tags: [c.categorySlug || "custom-print"],
-            sizeOptions: [
-              { id: "std", label: "Standard", multiplier: 1, default: true },
-            ],
-            materialOptions: [
-              { id: "mat-std", label: "Premium Standard", extraPricePerUnit: 0, default: true },
-            ],
-            quantityTiers: [
-              { quantity: 100, discountPercent: 0, default: true },
-              { quantity: 250, discountPercent: 10 },
-              { quantity: 500, discountPercent: 20 },
-            ],
-            specifications: {
-              "Print Technology": "Commercial Offset & Digital Press",
-              "Turnaround Time": "2-3 Business Days",
-              "Shipping": "Pan-India Tracked Express",
-            },
-            features: [
-              "Commercial grade high-resolution print output",
-              "Rigid quality inspection before dispatch",
-              "Safe eco-friendly premium substrates",
-            ],
+            configured:c.configured,metaTitle:c.metaTitle,metaDescription:c.metaDescription,...plainOptions,
             trackInventory,
             stockQuantity,
             lowStockThreshold,

@@ -1,3 +1,4 @@
+import {allocations,moveVariants,canReallocate} from './variant-stock'
 import { isOrderOwner } from "@/lib/order-access";
 import crypto from "crypto";
 import { Prisma } from "@prisma/client";
@@ -409,8 +410,9 @@ export async function recordPaymentSuccess(
             await tx.$queryRaw`SELECT id FROM "Product" WHERE id = ANY(${productIds}) FOR UPDATE`;
           }
 
-          let sufficientStock = true;
+          let sufficientStock = await canReallocate(tx,targetOrder.items);
           for (const item of targetOrder.items) {
+            if(allocations(item).length)continue;
             if (!item.productId) continue;
             const prod = await tx.product.findUnique({
               where: { id: item.productId },
@@ -425,6 +427,7 @@ export async function recordPaymentSuccess(
           if (sufficientStock) {
             // Re-decrement stock atomically for all tracked products
             for (const item of targetOrder.items) {
+              if(await moveVariants(tx,item))continue;
               if (!item.productId) continue;
               await tx.product.updateMany({
                 where: {

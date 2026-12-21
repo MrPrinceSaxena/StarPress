@@ -58,6 +58,10 @@ export async function apiFetch<T>(url: string, options?: RequestInit): Promise<T
 // Product Service
 // =============================================================================
 
+function productDetails(data:Partial<AdminProduct>){
+ const {brand,weight,dimensions,requiresShipping,fragile,shippingClass,visibility,taxable,allowBackorders}=data
+ return {brand,weight,dimensions,requiresShipping,fragile,shippingClass,visibility,taxable,allowBackorders}
+}
 export const productService = {
   async getProducts(filters: ProductFilters = {}): Promise<PaginatedResult<AdminProduct> & { stats?: any }> {
     const params = new URLSearchParams();
@@ -122,7 +126,7 @@ export const productService = {
           slug: p.slug || '',
         },
         visibility: { onlineStore: true, pos: false, shop: true },
-        featured: p.isFeatured ?? false,
+        ...p.details,featured: p.isFeatured ?? false,
         publishedAt: p.publishedAt || null,
         createdAt: p.createdAt || new Date().toISOString(),
         updatedAt: p.updatedAt || new Date().toISOString(),
@@ -192,7 +196,7 @@ export const productService = {
           slug: p.slug || '',
         },
         visibility: { onlineStore: true, pos: false, shop: true },
-        featured: p.isFeatured ?? false,
+        ...p.details,featured: p.isFeatured ?? false,
         publishedAt: p.publishedAt || null,
         createdAt: p.createdAt || new Date().toISOString(),
         updatedAt: p.updatedAt || new Date().toISOString(),
@@ -204,7 +208,7 @@ export const productService = {
 
   async createProduct(data: Partial<AdminProduct>): Promise<AdminProduct> {
     const payload = {
-      name: data.name,
+      details:productDetails(data),setup:data.setup,trackInventory:data.trackInventory,name: data.name,
       slug: data.slug,
       sku: data.sku,
       description: data.description,
@@ -237,7 +241,7 @@ export const productService = {
   },
 
   async updateProduct(id: string, data: Partial<AdminProduct>): Promise<AdminProduct | null> {
-    const payload: any = {};
+    const payload: any = {details:productDetails(data),setup:data.setup,trackInventory:data.trackInventory};
     if (data.name !== undefined) payload.name = data.name;
     if (data.slug !== undefined) payload.slug = data.slug;
     if (data.sku !== undefined) payload.sku = data.sku;
@@ -265,12 +269,12 @@ export const productService = {
       }));
     }
 
-    await apiFetch(`/api/admin/products/${id}`, {
+    const saved=await apiFetch<{product:{id:string}}>(`/api/admin/products/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(payload),
     });
 
-    return this.getProduct(id);
+    return this.getProduct(saved.product.id);
   },
 
   async deleteProduct(id: string): Promise<boolean> {
@@ -288,8 +292,11 @@ export const productService = {
     const original = await this.getProduct(id);
     if (!original) return null;
 
+    const {draft}=await apiFetch<{draft:{configuration:import("../product-configuration").ProductConfiguration}|null}>(`/api/admin/products/${original.id}/configuration`)
+ const configuration=draft?.configuration
+ for(const v of configuration?.studio?.variants||[]){v.sku=v.sku.slice(0,85)+'-'+crypto.randomUUID().slice(0,8);delete v.barcode;delete v.id;delete v.previousStock;v.stock=0}
     return this.createProduct({
-      ...original,
+      ...original,setup:configuration?{configuration,expectedRevision:0,publish:false}:undefined,
       name: `${original.name} (Copy)`,
       sku: `${original.sku}-COPY`,
       slug: `${original.slug}-copy-${Date.now().toString(36)}`,
@@ -302,7 +309,7 @@ export const productService = {
       method: 'POST',
       body: JSON.stringify({ action: 'update_status', ids, status }),
     });
-    return res.count || ids.length;
+    return res.count ?? 0;
   },
 
   async bulkDelete(ids: string[]): Promise<number> {
@@ -310,7 +317,7 @@ export const productService = {
       method: 'POST',
       body: JSON.stringify({ action: 'delete', ids }),
     });
-    return res.count || ids.length;
+    return res.count ?? 0;
   },
 
   getStats() {

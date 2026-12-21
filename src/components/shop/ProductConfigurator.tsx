@@ -118,7 +118,7 @@ export default function ProductConfigurator({ product }: ProductConfiguratorProp
         productId: product.id,
         productSlug: product.slug,
         name: `${product.name} (${selectedSize?.label || "Standard"})`,
-        price: pricing.unitPrice,
+        price: pricing.totalPrice/quantity,
         imageSrc: product.images[0] || "/images/hero-composition.jpg",
         href: `/shop/${product.slug}`,
         quantity,
@@ -134,6 +134,7 @@ export default function ProductConfigurator({ product }: ProductConfiguratorProp
           notes: customNotes.trim() || undefined,
         },
         specs: {
+          legacyPricing:{basePrice:product.basePrice,pricingModel:product.pricingModel,baseQuantity:product.baseQuantity,sizeOptions:product.sizeOptions,materialOptions:product.materialOptions,quantityTiers:product.quantityTiers,customizationRules:product.customizationRules},
           sizeId,
           sizeLabel: selectedSize?.label,
           dimensions: selectedSize?.dimensions,
@@ -145,7 +146,7 @@ export default function ProductConfigurator({ product }: ProductConfiguratorProp
           customText: customText.trim() || undefined,
           notes: customNotes.trim() || undefined,
         },
-        stockQuantity: product.stockQuantity,
+        stockQuantity: isTracked?product.stockQuantity:undefined,
         inStock: product.inStock,
       },
       quantity

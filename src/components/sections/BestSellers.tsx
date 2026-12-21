@@ -18,13 +18,13 @@ export default async function BestSellers({ products }: BestSellersProps = {}) {
     .sort((a: CatalogProduct, b: CatalogProduct) => ((b.rating || 5) * (b.reviewCount || 1)) - ((a.rating || 5) * (a.reviewCount || 1)))
     .slice(0, 6)
     .map((p: CatalogProduct) => ({
-      id: p.id,
+      id: p.id,configured:p.configured,stockQuantity:p.trackInventory===false?undefined:p.stockQuantity,specs:{legacyPricing:p},
       name: p.name,
       href: `/shop/${p.slug}`,
       imageSrc: p.images[0] || "/images/hero-composition.jpg",
       price: p.basePrice,
-      rating: p.rating || 4.9,
-      reviewCount: p.reviewCount || 10
+      rating: p.rating,
+      reviewCount: p.reviewCount
     }));
 
   return (
@@ -43,8 +43,7 @@ export default async function BestSellers({ products }: BestSellersProps = {}) {
             </h2>
 
             <p className="text-xs sm:text-sm text-text-secondary max-w-lg leading-relaxed">
-              Our highest-rated commercial prints with verified 2400 DPI fidelity, moisture-proof
-              packaging, and rapid Pan-India dispatch.
+              Explore customer favourites and choose your print options.
             </p>
           </div>
 

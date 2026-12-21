@@ -4,7 +4,7 @@ export function cartQuantityControls(item: { quantity: number; stockQuantity?: n
   let minimum = 1, maximum = item.stockQuantity ?? 5000, step = 1;
   if (item.specs?.configurationSelection) {
     const parsed = productConfigurationSchema.safeParse(item.specs.configuration);
-    if (!parsed.success) return { decrease: null, increase: null };
+    if (!parsed.success || parsed.data.studio?.options.some(o=>o.enabled&&o.type==="matrix")) return { decrease: null, increase: null };
     ({ minimum, maximum, step } = parsed.data.quantity);
     if (item.stockQuantity !== undefined) maximum = Math.min(maximum, item.stockQuantity);
   }

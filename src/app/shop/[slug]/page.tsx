@@ -54,8 +54,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 
   return {
-    title: `${product.name} — Custom Printing & Pricing`,
-    description: `${product.shortDescription} Manufactured at Star Press Khatima, Uttarakhand with quick doorstep delivery.`,
+    title: product.metaTitle||`${product.name} — Custom Printing & Pricing`,
+    description: product.metaDescription||`${product.shortDescription} Manufactured at Star Press Khatima, Uttarakhand with quick doorstep delivery.`,
     alternates: {
       canonical: `/shop/${product.slug}`,
     },
@@ -90,6 +90,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
     notFound();
   }
 
+  const config=await readPublishedConfiguration(product.id)
   // Related products from the same category
   const relatedProducts = (await getLiveProductsByCategory(product.categorySlug))
     .filter((p) => p.id !== product.id)
@@ -113,7 +114,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
       priceCurrency: "INR",
       price: product.basePrice,
       availability:
-        product.stockQuantity !== undefined && product.stockQuantity <= 0
+        product.inStock===false
           ? "https://schema.org/OutOfStock"
           : "https://schema.org/InStock",
       seller: {
@@ -208,7 +209,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
                 <span className="text-xs font-semibold px-3 py-1 rounded-full bg-bg-surface-alt border border-border-subtle text-text-secondary uppercase tracking-wider">
                   {product.categoryName}
                 </span>
-                <StarRating rating={product.rating} reviewCount={product.reviewCount} />
+                {product.reviewCount>0&&<StarRating rating={product.rating} reviewCount={product.reviewCount} />}
               </div>
 
               <h1 className="font-display font-black text-2xl xs:text-3xl sm:text-4xl text-text-primary uppercase tracking-tight leading-[1.1] break-words">
@@ -223,12 +224,12 @@ export default async function ProductDetailPage({ params }: PageProps) {
 
           {/* Right Column: Interactive Multi-Attribute Price Configurator */}
           <div className="lg:col-span-6">
-            {await readPublishedConfiguration(product.id).then(config => config ? <ConfiguredProduct product={product} config={config} /> : <ProductConfigurator product={product} />)}
+            {config ? <ConfiguredProduct product={product} config={config} /> : <ProductConfigurator product={product} />}
           </div>
         </div>
 
         {/* Detailed Information Tabs */}
-        <ProductTabs product={product} />
+        <ProductTabs product={product} specs={config?.studio?.specs}/>
 
         {/* Related Products Recommendation */}
         {relatedProducts.length > 0 && (

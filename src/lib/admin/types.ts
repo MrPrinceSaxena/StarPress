@@ -38,6 +38,7 @@ export interface AdminProductVariant {
 }
 
 export interface AdminProduct {
+  setup?:import("../validation/admin-product").Changes["setup"];
   id: string;
   sku: string;
   name: string;

@@ -49,6 +49,8 @@ export interface ProductCustomizationRule {
 }
 
 export interface CatalogProduct {
+  configured?:boolean;
+  metaTitle?:string|null; metaDescription?:string|null;
   id: string;
   slug: string;
   name: string;

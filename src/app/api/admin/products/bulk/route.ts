@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Product IDs array is required." }, { status: 400 });
     }
 
-    if (action === "update_status" && status) {
+    if (action === "update_status" && ["draft","published","archived"].includes(status)) {
       const count = await bulkUpdateProductStatus(ids, status);
       return NextResponse.json({ success: true, count });
     }

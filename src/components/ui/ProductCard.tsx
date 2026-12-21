@@ -10,7 +10,7 @@ import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 
 export interface ProductCardProps {
-  product: ProductItem;
+  product: ProductItem & {configured?:boolean};
   onAddToCart?: (product: ProductItem) => void;
 }
 
@@ -94,10 +94,7 @@ export default function ProductCard({
           />
         </button>
 
-        {/* Bottom-Left Print Spec Pill */}
-        <span className="absolute bottom-2 left-2 text-[9px] font-mono font-medium px-2 py-0.5 rounded bg-black/70 backdrop-blur-md text-text-secondary border border-white/5">
-          2400 DPI Offset
-        </span>
+
       </div>
 
       {/* 2. Content Info & Inline Bottom Row */}
@@ -144,7 +141,7 @@ export default function ProductCard({
             </div>
           </div>
 
-          {/* Inline Quick Add Button */}
+          {product.configured?<Link className="px-3 py-2 rounded-xl bg-brand-yellow text-black text-xs font-bold" href={product.href}>Customize</Link>:
           <button
             type="button"
             disabled={isOutOfStock}
@@ -171,7 +168,7 @@ export default function ProductCard({
                 <span>Add</span>
               </>
             )}
-          </button>
+          </button>}
         </div>
       </div>
     </div>

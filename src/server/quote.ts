@@ -1,3 +1,4 @@
+import {plainOptions} from '@/lib/plain-options'
 import { readPublishedConfiguration } from "@/server/product-configuration";
 import { priceConfiguration, validateConfigurationSelection } from "@/lib/product-configuration";
 import type { ConfigurationSelection } from "@/lib/product-configuration";
@@ -96,7 +97,7 @@ export async function resolveProductConfig(
   productSlug: string;
   productId: string | null;
   config: CatalogProduct;
-  requiresArtwork: boolean;
+  details?:any;inventoryMode?:string;requiresArtwork: boolean;
 }> {
   const { productId, slug } = identifier;
   const lookupSlug = slug?.toLowerCase().trim();
@@ -119,13 +120,14 @@ export async function resolveProductConfig(
   }
 
   if (dbProduct) {
+    if(productId&&lookupSlug&&productId!==dbProduct.id&&lookupSlug!==dbProduct.slug)throw Object.assign(Error("Invalid product"),{statusCode:400})
     // If DB product is inactive or unpublished, reject
     const isPublished =
       dbProduct.status === "published" ||
       dbProduct.status === "active" ||
       (dbProduct.isActive && dbProduct.status !== "archived" && dbProduct.status !== "draft");
 
-    if (!isPublished) {
+    if (!isPublished||dbProduct.productTypeId&&process.env.PRODUCT_CONFIGURATION_ENABLED==="false"||dbProduct.details?.visibility?.onlineStore===false) {
       const err = new Error(`Product "${dbProduct.name}" is currently unavailable or unpublished.`);
       (err as any).statusCode = 400;
       throw err;
@@ -136,7 +138,7 @@ export async function resolveProductConfig(
   const targetSlug = dbProduct?.slug || lookupSlug;
   let catalogItem = targetSlug ? getProductBySlug(targetSlug) : undefined;
 
-  if (!catalogItem && productId) {
+  if (!catalogItem && productId&&!dbProduct) {
     catalogItem = CATALOG_PRODUCTS.find((p) => p.id === productId);
   }
 
@@ -155,13 +157,7 @@ export async function resolveProductConfig(
       reviewCount: 1,
       images: [],
       tags: [],
-      sizeOptions: [{ id: "std", label: "Standard", multiplier: 1, default: true }],
-      materialOptions: [{ id: "std", label: "Standard", extraPricePerUnit: 0, default: true }],
-      quantityTiers: [{ quantity: 1, discountPercent: 0, default: true }],
-      specifications: {},
-      features: [],
-      pricingModel: "unit",
-      baseQuantity: 1,
+      ...plainOptions,
     };
   }
 
@@ -179,7 +175,7 @@ export async function resolveProductConfig(
   );
 
   return {
-    productName: dbProduct?.name || catalogItem.name,
+    details:dbProduct?.details,inventoryMode:dbProduct?.inventoryMode,productName: dbProduct?.name || catalogItem.name,
     productSlug: catalogItem.slug,
     productId: dbProduct?.id || identifier.productId || catalogItem.id || null,
     config: dbProduct?.basePrice ? { ...catalogItem, basePrice: Number(dbProduct.basePrice) } : catalogItem,
@@ -282,6 +278,7 @@ export async function quoteOrder(
   const lineSnapshots: QuoteLineSnapshot[] = [];
   let subtotal = 0;
 
+  let exempt=0, shippingRequired=false
   for (const item of input.items) {
     const quantity = Number(item.quantity);
     if (!Number.isSafeInteger(quantity) || quantity <= 0 || quantity > 1000000) {
@@ -290,7 +287,7 @@ export async function quoteOrder(
       throw err;
     }
 
-    const { productName, productSlug, productId, config, requiresArtwork } =
+    const { productName, productSlug, productId, config, requiresArtwork,details,inventoryMode } =
       await resolveProductConfig(
         {
           productId: item.productId,
@@ -300,27 +297,32 @@ export async function quoteOrder(
       );
 
     const published = productId ? await readPublishedConfiguration(productId, client) : null;
-    if (published) {
+    if(details?.requiresShipping!==false)shippingRequired=true
+ if(inventoryMode==="variant"&&!published?.studio?.variants.length)throw Object.assign(Error("Product configuration unavailable"),{statusCode:409})
+ if (published) {
       try {
         if (!item.configuration) throw new Error("Configure this product before checkout.");
         validateConfigurationSelection(published, item.configuration);
         if (published.artwork.mode === "required" && !item.artworkUrl) throw new Error("Artwork is required for this product.");
-        const priced = priceConfiguration(published, quantity, item.configuration.selections, item.configuration.addOnIds);
+        const file=published.studio?.options.find(o=>o.type==="file"&&o.enabled)
+ if(file&&item.configuration.answers?.[file.id]?.[0]!==item.artworkUrl)throw Error("Upload your selected artwork")
+        const priced = priceConfiguration(published, quantity, item.configuration.selections, item.configuration.addOnIds,item.configuration.answers);
         const lineTotal = priced.totalPaise / 100;
-        subtotal += lineTotal;
+        if(details?.taxable===false)exempt+=lineTotal; subtotal += lineTotal;
         lineSnapshots.push({ productId, productName, productSlug, quantity, unitPrice: lineTotal / quantity, lineTotal,
-          specs: { configuration: published, configurationSelection: item.configuration, selection: item.configuration, pieces: priced.pieces, productionNotes: item.productionNotes, unitPrice: lineTotal / quantity, subtotal: lineTotal },
+          specs: { allocations:priced.allocations, breakdown:priced, configuration: published, configurationSelection: item.configuration, selection: item.configuration, pieces: priced.pieces, productionNotes: item.productionNotes, unitPrice: lineTotal / quantity, subtotal: lineTotal },
           customText: [
-            ...published.options.map(o => `${o.label}: ${o.choices.find(c => c.id === item.configuration!.selections[o.id])?.label || 'None'}`),
+            ...(priced.summary||[]), ...published.options.map(o => `${o.label}: ${o.choices.find(c => c.id === item.configuration!.selections[o.id])?.label || 'None'}`),
             ...published.addOns.filter(a => item.configuration!.addOnIds.includes(a.id)).map(a => `Add-on: ${a.label}`),
             ...published.fields.map(f => `${f.label}: ${item.configuration!.fields[f.id] || ''}`),
             `Quantity: ${quantity} ${published.quantity.unit}(s), ${priced.pieces} pieces`,
           ].join('\n'),
-          artworkUrl: item.artworkUrl, previewUrl: item.previewUrl, requiresArtwork: published.artwork.mode === "required" });
+          artworkUrl: item.artworkUrl, previewUrl: item.previewUrl, requiresArtwork: published.artwork.mode === "required"||Boolean(file?.required&&item.artworkUrl) });
         continue;
       } catch (error) { throw Object.assign(error as Error, { statusCode: 400 }); }
     }
     if (item.configuration) throw Object.assign(new Error("Product configuration is unavailable. Reconfigure this item."), { statusCode: 409 });
+    if(config.materialOptions===plainOptions.materialOptions&&item.materialId==="mat-std")item.materialId="std"
     if ((item.sizeId && !config.sizeOptions.some((option) => option.id === item.sizeId)) ||
         (item.materialId && !config.materialOptions.some((option) => option.id === item.materialId))) {
       throw Object.assign(new Error("Selected product option is unavailable."), { statusCode: 400 });
@@ -336,7 +338,7 @@ export async function quoteOrder(
     const selectedMaterial = config.materialOptions.find((m) => m.id === item.materialId);
 
     const lineTotal = priceBreakdown.totalPrice;
-    subtotal += lineTotal;
+    if(details?.taxable===false)exempt+=lineTotal; subtotal += lineTotal;
 
     lineSnapshots.push({
       productId,
@@ -388,10 +390,10 @@ export async function quoteOrder(
 
   const isRush = input.shippingMethod === "rush" || input.shippingMethod === "express";
   const rushFee = isRush ? RUSH_SHIPPING_FEE : 0;
-  const shipping = standardShippingFee + rushFee;
+  const shipping = shippingRequired?standardShippingFee + rushFee:0;
 
   // 18% GST on taxable print goods
-  const gst = Math.round(taxableAmount * GST_RATE);
+  const gst = Math.round(taxableAmount * (subtotal?(subtotal-exempt)/subtotal:0) * GST_RATE);
   const grandTotal = taxableAmount + gst + shipping;
 
   return {
@@ -400,8 +402,8 @@ export async function quoteOrder(
     taxableAmount,
     gst,
     shipping,
-    standardShippingFee,
-    rushFee,
+    standardShippingFee:shippingRequired?standardShippingFee:0,
+    rushFee:shippingRequired?rushFee:0,
     grandTotal,
     subtotalPaise: Math.round(subtotal * 100),
     grandTotalPaise: Math.round(grandTotal * 100),
